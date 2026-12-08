@@ -194,6 +194,27 @@ export async function runPipeline(config, send) {
   /** 事件条目 + 剧情简介合并为一次调用 */
   const mergeSynopsisCalls = config.mergeSynopsisCalls !== false;
 
+  /**
+   * 剧情大纲（逐段补充）—— 用户要求的功能，可选。
+   *
+   * 三态：
+   *   · `true`  → 开启
+   *   · `false` → 关闭
+   *   · 不传   → 跟随档位（完整版默认开；基础版默认关，省 token）
+   *
+   * 产物有两处用途：
+   *   ① 抽取人物档案 / 事件条目 / 剧情简介时的参考（人设不遗漏、不矛盾）
+   *   ② 卡里的 `[plot] 第N段` 世界书条目（按事件名触发）
+   */
+  const plotOutlineEnabled = config.plotOutline === true
+    || (config.plotOutline !== false && isFull(detailLevel));
+  /** 每段喂给模型的原文上限 */
+  const plotProbeChars = Math.max(2000, Number(config.plotProbeChars) || 12000);
+  /** 生成下一段时，前文大纲只带末尾这么多字（够衔接即可） */
+  const plotContextChars = Math.max(500, Number(config.plotContextChars) || 3000);
+  /** 作为参考喂给人物档案的大纲上限 */
+  const plotRefChars = Math.max(1000, Number(config.plotRefChars) || 4000);
+
   const log = (step, msg) => {
     console.log(`[${step}] ${msg}`);
     send('progress', { step, msg, ts: Date.now() });
@@ -211,6 +232,9 @@ export async function runPipeline(config, send) {
   if (logLevelBanner) log('Init', logLevelBanner);
   log('Init', `角色卡版本：${describeContentMode(contentMode)}`);
   log('Init', `角色卡格式：${describeCardFormat(cardFormat)}`);
+  log('Init', plotOutlineEnabled
+    ? '剧情大纲：开启（逐段补充全部事件，作为档案参考并写入卡）'
+    : '剧情大纲：关闭（完整版默认开启；可在生成页打开）');
 
   /** 协作式取消：每个阶段开始前检查一次 */
   const checkAbort = () => {
@@ -845,6 +869,97 @@ export async function runPipeline(config, send) {
   }, Math.max(1, Math.min(concurrency, 2)), (d, t) => log('Step 4', `增量 ${d}/${t}`));
   log('Step 4', `${phasesWithDeltas.reduce((s, p) => s + (p.characterDeltas?.length || 0), 0)} 条增量`);
 
+  // ===== Step 4.5 剧情大纲（逐段补充，可选）=====
+  /**
+   * 为什么要"逐段"：一次让模型写全书所有事件必然漏（输出上限），
+   * 而且写不出"前文 → 本段"的衔接。逐段调用既能覆盖全部事件，
+   * 又能把已写大纲的末尾作为上下文传进去。
+   *
+   * 用途见 `plotOutlineEnabled` 的注释。
+   */
+  let plotSegments = [];
+  let plotOutline = '';
+  /** 进 meta 的大纲摘要（逐段字数/事件数），便于事后核对 */
+  let metaPlotSegments = null;
+  if (plotOutlineEnabled && events.length) {
+    checkAbort();
+    log('Step 4.5', `逐段生成剧情大纲（${split.batches.length} 段）`);
+    /** 兜底：模型失败时用事件清单的 canon 拼一段，保证后续参考与条目不为空 */
+    const fallbackPlot = (batchEvents) => batchEvents
+      .map(e => `【${e.name}】${String(e.canon || '').trim() || '（原文未给出一句话说明）'}`)
+      .join('\n');
+
+    for (let bi = 0; bi < split.batches.length; bi++) {
+      checkAbort();
+      const batch = split.batches[bi];
+      const titles = batch.chapters.map(c => c.title);
+      const label = `第 ${bi + 1} 段 · ${titles[0] || '?'}`
+        + (titles.length > 1 ? ` … ${titles[titles.length - 1]}` : '');
+      const batchEvents = (perBatch[bi]?.events || []).map(e => ({
+        name: e.name, canon: e.canon || '', pressure: e.pressure || 'buffer', chapter: e.chapter || '',
+      }));
+      const excerpt = batch.chapters
+        .map(c => `${c.title}\n${c.text}`).join('\n\n').slice(0, plotProbeChars);
+      const prev = plotOutline ? plotOutline.slice(-plotContextChars) : '';
+      try {
+        const r = await llm.chatJSON(
+          S.STEP_PLOT_OUTLINE,
+          `本段章节：${titles.join('、')}\n\n`
+          + `本段事件清单（共 ${batchEvents.length} 个，**必须全部覆盖**）：\n`
+          + `${JSON.stringify(batchEvents, null, 2)}\n\n`
+          + (prev ? `前文剧情大纲（只用于衔接，不要重复写）：\n${prev}\n\n` : '')
+          + `原文：\n${excerpt}`,
+          'step4.5',
+        );
+        let seg = String(pickField(r, ['plot', 'outline', '剧情', '大纲', 'text', 'content']) || '').trim();
+        if (!seg) {
+          // 模型返回 {events:[...]} 之类的结构化形态时，拼接成叙事
+          const items = pickArrayByKeys(r, ['events', '事件', 'items']);
+          if (items.length) seg = fallbackPlot(items);
+        }
+        if (!seg) throw new Error('返回为空');
+        plotSegments.push({ index: bi, label, chapterTitles: titles, eventNames: batchEvents.map(e => e.name), text: seg });
+        plotOutline = plotOutline ? `${plotOutline}\n\n【${label}】\n${seg}` : `【${label}】\n${seg}`;
+        log('Step 4.5', `  ${label}：${seg.length} 字（累计 ${plotOutline.length} 字）`);
+      } catch (e) {
+        const seg = fallbackPlot(batchEvents);
+        if (seg) {
+          plotSegments.push({ index: bi, label, chapterTitles: titles, eventNames: batchEvents.map(e => e.name), text: seg });
+          plotOutline = plotOutline ? `${plotOutline}\n\n【${label}】\n${seg}` : `【${label}】\n${seg}`;
+        }
+        log('WARN', `剧情大纲生成失败（第 ${bi + 1} 段，改用事件清单兜底）：${e.message}`);
+      }
+    }
+    if (plotOutline) {
+      log('Step 4.5', `剧情大纲 ${plotOutline.length} 字 / ${plotSegments.length} 段`);
+      // 进 meta：事后能确认这次跑没跑大纲、覆盖了哪些段
+      metaPlotSegments = plotSegments.map(s => ({
+        label: s.label, chars: s.text.length, events: s.eventNames.length,
+      }));
+    }
+  }
+
+  /** 角色 → 其出场章节所在段落的参考大纲（找不到就退回全量大纲） */
+  const chapterToPlotSegment = new Map();
+  for (const seg of plotSegments) {
+    for (const t of seg.chapterTitles) chapterToPlotSegment.set(t, seg);
+  }
+  /**
+   * @param {string[]} [chapterTitles] 角色出场章节标题（定向档案能精确到段）
+   * @returns {string} 供 prompt 引用的大纲文本（有长度上限）
+   */
+  const plotRefFor = (chapterTitles = null) => {
+    if (!plotSegments.length) return '';
+    const hits = [];
+    for (const t of chapterTitles || []) {
+      const seg = chapterToPlotSegment.get(t);
+      if (seg && !hits.includes(seg)) hits.push(seg);
+    }
+    const source = hits.length ? hits : plotSegments;
+    return source.map(s => `【${s.label}】\n${s.text}`).join('\n\n').slice(0, plotRefChars);
+  };
+  const plotRefAll = plotRefFor();
+
   // ===== Step 5 世界观 / 人物 =====
   checkAbort();
   log('Step 5', '探测作品热度');
@@ -1021,12 +1136,19 @@ export async function runPipeline(config, send) {
     const detail = tierDetail(r.tier, detailLevel);
     const excerpt = opts.excerpt || probe;
     const label = opts.label ? `（${opts.label}）` : '';
+    /**
+     * 剧情大纲参考：让档案里的人设与"这段剧情里实际发生的行为/关系变化"对齐，
+     * 减少遗漏与前后矛盾（用户要求这个功能的原因）。
+     */
+    const plotBlock = opts.plotRef
+      ? `\n\n【剧情大纲（参考；写档案时对齐其中的人物行为、关系与反应，不要照抄）】\n${opts.plotRef}`
+      : '';
     const item = await llm.chatJSON(
       promptChar,
       `角色名：${r.name}\n`
       + `已知称呼：${[r.name, ...r.aliases].join('、')}\n`
       + `剧情分层：${detail.label}（出现在 ${r.storyChapters} 章，约全书 ${Math.round((r.storyRatio || 0) * 100)}%）\n`
-      + `本档要求：${detail.fields}\n\n原文节选${label}：\n${excerpt}`,
+      + `本档要求：${detail.fields}${plotBlock}\n\n原文节选${label}：\n${excerpt}`,
       'step5'
     );
     return finalizeCharItem(item, r);
@@ -1053,6 +1175,8 @@ export async function runPipeline(config, send) {
     return fetchOneProfile(r, {
       excerpt: built.text,
       label: `按出场章节取样：${built.chapters.join('、')}`,
+      // 只给它出场章节所在段落的大纲（比整本书的大纲更相关、更省 token）
+      plotRef: plotRefFor(built.chapters),
     });
   };
 
@@ -1073,7 +1197,11 @@ export async function runPipeline(config, send) {
     }).join('\n');
     const raw = await llm.chatJSON(
       promptCharBatch,
-      `角色清单（共 ${group.length} 个，每个都要写）：\n${lines}\n\n原文节选：\n${probe}`,
+      `角色清单（共 ${group.length} 个，每个都要写）：\n${lines}`
+      + (plotRefAll
+        ? `\n\n【剧情大纲（参考；写档案时对齐其中的人物行为、关系与反应，不要照抄）】\n${plotRefAll}`
+        : '')
+      + `\n\n原文节选：\n${probe}`,
       'step5'
     );
     // 只认 profiles 键，绝不猜 —— 拿到别的数组会把人物档案写成事件或世界观
@@ -1347,9 +1475,14 @@ export async function runPipeline(config, send) {
         for (const seg of grouped.segments) {
           checkAbort();
           try {
+            // 该段剧情大纲作为参考：事件正文与大纲互相印证，减少前后矛盾
+            const segPlot = plotSegments.find(p => p.index === seg.batchIndex);
+            const plotBlock = segPlot
+              ? `\n\n本段剧情大纲（参考；据此写事件正文，不要照抄）：\n${segPlot.text.slice(0, 2000)}`
+              : '';
             const raw = await llm.chatJSON(
               S.STEP_5_EVENT,
-              `事件清单：\n${JSON.stringify(payloadOf(seg.events), null, 2)}`
+              `事件清单：\n${JSON.stringify(payloadOf(seg.events), null, 2)}${plotBlock}`
               + `\n\n原文节选（${seg.label}）：\n${seg.text}`,
               'step5',
             );
@@ -1365,7 +1498,9 @@ export async function runPipeline(config, send) {
             const excerpt = fallbackExcerpt(chunks, grouped.unmatched.map(e => e.chapter), worldProbeChars);
             const raw = await llm.chatJSON(
               S.STEP_5_EVENT,
-              `事件清单：\n${JSON.stringify(payloadOf(grouped.unmatched), null, 2)}\n\n原文节选：\n${excerpt}`,
+              `事件清单：\n${JSON.stringify(payloadOf(grouped.unmatched), null, 2)}`
+              + (plotRefAll ? `\n\n剧情大纲（参考；不要照抄）：\n${plotRefAll}` : '')
+              + `\n\n原文节选：\n${excerpt}`,
               'step5',
             );
             absorbItems(pickEventItems(raw));
@@ -1377,18 +1512,21 @@ export async function runPipeline(config, send) {
         /**
          * 剧情简介单独写。
          * 按段写时没有任何一次调用看过全书，简介不能指望"顺带"得到。
-         * 输入只用事件清单 + 分批摘要（很小），不塞原文。
+         * 输入优先用**分段剧情大纲**（比分批摘要更完整），没有大纲才退回摘要。
          */
         try {
           const summaries = (perBatch || []).map(b => b?.summary).filter(Boolean);
+          const outlineInput = plotOutline ? plotOutline.slice(0, 8000) : '';
           const raw = await llm.chatJSON(
             S.STEP_5_SYNOPSIS,
             `事件清单：\n${JSON.stringify(events.map(e => ({
               name: e.name, chapter: e.chapter || '', canon: e.canon || '',
             })), null, 2)}`
-            + (summaries.length
-              ? `\n\n分批摘要：\n${summaries.map((s, i) => `【第 ${i + 1} 批】${s}`).join('\n')}`
-              : ''),
+            + (outlineInput
+              ? `\n\n分段剧情大纲（参考）：\n${outlineInput}`
+              : (summaries.length
+                ? `\n\n分批摘要：\n${summaries.map((s, i) => `【第 ${i + 1} 批】${s}`).join('\n')}`
+                : '')),
             'step5',
           );
           synopsis = String(pickField(raw, ['synopsis', '简介', '剧情简介']) || '').trim();
@@ -1409,7 +1547,9 @@ export async function runPipeline(config, send) {
         const merged = mergeSynopsisCalls !== false;
         const raw = await llm.chatJSON(
           merged ? S.STEP_5_EVENT_WITH_SYNOPSIS : S.STEP_5_EVENT,
-          `事件清单：\n${JSON.stringify(payloadOf(events), null, 2)}\n\n原文节选：\n${excerpt}`,
+          `事件清单：\n${JSON.stringify(payloadOf(events), null, 2)}`
+          + (plotRefAll ? `\n\n剧情大纲（参考；不要照抄）：\n${plotRefAll}` : '')
+          + `\n\n原文节选：\n${excerpt}`,
           'step5',
         );
         // 不合并时 raw 是数组；合并时是 {events, synopsis}
@@ -1555,6 +1695,8 @@ export async function runPipeline(config, send) {
     storylines,
     // 原著剧情简介：常驻参考条目
     synopsis,
+    // 剧情大纲（逐段）：按事件触发的分段条目
+    plotSegments,
     // 完整版把概要上限放宽（基础版沿用 1200）
     synopsisMaxChars,
   });
@@ -1619,6 +1761,8 @@ export async function runPipeline(config, send) {
       statusbar: statusbarResult,
       // 故事线条目（与 A 包同一份，保证两条路径产出一致）
       storylines,
+      // 剧情大纲（逐段条目；与 A 包同一份）
+      plotSegments,
       // 原著剧情简介（常驻参考条目）
       synopsis,
     });
@@ -1753,7 +1897,16 @@ export async function runPipeline(config, send) {
       mergeWorldCalls,
       mergeCharCalls,
       charBatchSize,
+      // 剧情大纲：开了没 / 篇幅多少（事后对比质量与成本）
+      plotOutline: plotOutlineEnabled,
+      plotProbeChars,
+      plotContextChars,
+      plotRefChars,
     },
+    /** 剧情大纲分段摘要（没开时为 null） */
+    plotOutline: metaPlotSegments
+      ? { segments: metaPlotSegments, chars: plotOutline.length }
+      : null,
     // 分批评析概览：批次规模、归并账本、续跑情况
     batch: {
       enabled: true,
@@ -3215,7 +3368,7 @@ export function dayEntryKeys(group, { protagonist = '' } = {}) {
  */
 export const SYNOPSIS_MAX_CHARS = 1200;
 
-export function assembleWorldbook(timeline, events, characters, worldbookItems, { title, eventContents, protagonist = '', storylines = {}, synopsis = '', synopsisMaxChars = SYNOPSIS_MAX_CHARS } = {}) {
+export function assembleWorldbook(timeline, events, characters, worldbookItems, { title, eventContents, protagonist = '', storylines = {}, synopsis = '', synopsisMaxChars = SYNOPSIS_MAX_CHARS, plotSegments = [] } = {}) {
   const entries = [];
 
   entries.push({
@@ -3342,6 +3495,38 @@ export function assembleWorldbook(timeline, events, characters, worldbookItems, 
         tier,
         storyChapters: c.storyChapters ?? null,
         storyRatio: c.storyRatio ?? null,
+      },
+    });
+  }
+
+  /**
+   * 剧情大纲（逐段）条目 —— 用户要求的功能产物。
+   *
+   * 一段一条、按该段事件名触发：既不常驻挤上下文，又能在剧情推进到该段时
+   * 给 AI 一份"这段里谁做了什么、对方怎么反应、结果如何"的连续叙事参考。
+   * 与 `[synopsis]`（常驻成品梗概）互补：一个讲整体，一个讲细节。
+   */
+  for (const [i, seg] of (Array.isArray(plotSegments) ? plotSegments : []).entries()) {
+    const text = String(seg?.text || '').trim();
+    if (!text) continue;
+    const segEvents = [...new Set((seg.eventNames || []).map(s => String(s || '').trim()).filter(Boolean))];
+    const segTitles = (seg.chapterTitles || []).map(s => String(s || '').trim()).filter(Boolean);
+    // keys 不能为空（空 keys 的 key 触发条目永远触发不了）；优先事件名，再退回章节名
+    const keys = segEvents.length ? segEvents : segTitles;
+    if (!keys.length) continue;
+    const label = String(seg.label || `第 ${i + 1} 段`).trim();
+    entries.push({
+      id: entries.length,
+      keys,
+      comment: `[plot] ${label}`,
+      content: `【剧情大纲 · ${label}】\n${text}`,
+      constant: false, enabled: true,
+      insertion_order: 26, position: 'after_char',
+      selective: true, use_regex: true, secondary_keys: [],
+      extensions: {
+        position: 4, depth: 0, group: 'plot',
+        chapterTitles: segTitles,
+        eventNames: segEvents,
       },
     });
   }
@@ -4195,7 +4380,25 @@ export function assembleCharacterCard(p) {
       group: 'storyline',
       keys: storylineKeys(name, line),
     });
-  }  for (const group of groupEventsByDay([...evByName.values()])) {
+  }  // 12a2. 剧情大纲条目（逐段，按该段事件名触发；与 A 包 assembleWorldbook 同一份）
+  for (const [i, seg] of (Array.isArray(p?.plotSegments) ? p.plotSegments : []).entries()) {
+    const text = String(seg?.text || '').trim();
+    if (!text) continue;
+    const segEvents = [...new Set((seg.eventNames || []).map(s => String(s || '').trim()).filter(Boolean))];
+    const segTitles = (seg.chapterTitles || []).map(s => String(s || '').trim()).filter(Boolean);
+    const keys = segEvents.length ? segEvents : segTitles;
+    if (!keys.length) continue;
+    const label = String(seg.label || `第 ${i + 1} 段`).trim();
+    pushEntry({
+      comment: `[plot] ${label}`,
+      content: `【剧情大纲 · ${label}】\n${text}`,
+      constant: false,
+      order: cardOrder++,
+      group: 'plot',
+      keys,
+    });
+  }
+  for (const group of groupEventsByDay([...evByName.values()])) {
     pushEntry({
       comment: dayEntryComment(group),
       content: formatDayEntry(group, eventContents),

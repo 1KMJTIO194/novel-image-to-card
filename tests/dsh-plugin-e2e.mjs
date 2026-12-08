@@ -766,7 +766,7 @@ console.log('\n【9】Agent 工具：DSH 聊天里直接跑生成任务');
     Array.isArray(listed.tasks) && listed.tasks.some(t => t.taskId === gen.taskId),
     JSON.stringify(listed.tasks?.slice(0, 3)));
   const readTool = find('novel2card_read_result');
-  const metaRead = await readTool.execute({ taskId: gen.taskId, file: 'meta.json', maxChars: 4000 }, {});
+  const metaRead = await readTool.execute({ taskId: gen.taskId, file: 'meta.json', maxChars: 6000 }, {});
   ok('read_result 能读 meta.json', metaRead.content.includes(gen.taskId) && metaRead.truncated === false,
     String(metaRead.content || '').slice(0, 80));
   const filesRead = await readTool.execute({ taskId: gen.taskId }, {});

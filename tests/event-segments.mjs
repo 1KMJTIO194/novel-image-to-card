@@ -191,7 +191,8 @@ console.log('\n【4】完整版：每段一次调用，只喂本段原文');
   const synCalls = calls.filter(c => c.kind === 'synopsis');
   ok('剧情简介单独调用 1 次', synCalls.length === 1, String(synCalls.length));
   ok('简介调用不塞原文（只给事件清单+摘要）', markersOf(synCalls[0].user).length === 0, '');
-  ok('简介调用带上了分批摘要', /分批摘要/.test(synCalls[0].user), '');
+  ok('简介调用带上了参考（分段大纲优先；没有大纲时用分批摘要）',
+    /分段剧情大纲|分批摘要/.test(synCalls[0].user), '');
 
   const evEntries = (card?.data?.character_book?.entries || []).filter(e => /\[event\]/.test(e.comment || ''));
   ok('**事件条目一条不丢（12 个）**', evEntries.length === 12, String(evEntries.length));

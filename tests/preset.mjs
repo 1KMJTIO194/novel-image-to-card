@@ -274,7 +274,7 @@ console.log('\n【6】pipeline.js 的 step 传参无遗漏');
   const starts = [];
   let m;
   while ((m = callRe.exec(pSrc))) starts.push(m.index);
-  const STEP_LITERAL = /'(step0\.5|step1|step2|step3|step4|step5|step-batch|step8\.5)'/;
+  const STEP_LITERAL = /'(step0\.5|step1|step2|step3|step4|step4\.5|step5|step-batch|step8\.5)'/;
   const missing = [];
   for (let i = 0; i < starts.length; i++) {
     // 切到下一个调用之前（留足余量，调用体最长两百来字符）

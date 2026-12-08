@@ -16,6 +16,9 @@
 - 页签下方有 **人设整合** 勾选框（默认开）：把新剧情整合进已有人物条目，
   而不是把新设定追加到条目末尾 —— 关掉则沿用纯文本追加合并
 - 面板内：接口设置（可折叠）、角色卡名称、文本/文件输入、进度条与实时日志
+- 「小说 → 卡」页签新增 **剧情大纲** 下拉（跟随档位 / 开启 / 关闭）：
+  逐段补充全部事件的连续叙事，作为人物档案参考并写入卡内 `[plot]` 条目；
+  完整版默认开启，见 [剧情大纲](../docs/USAGE.md#剧情大纲可选完整版默认开启)
 - 跑完列出产物，`character_card.json` 可一键下载
 
 ### 图片 → 卡的路径
@@ -211,7 +214,7 @@ NOVEL2CARD_TRUSTED_HOSTS=card.example.com,192.168.1.9:19387
 
 | 工具 | 作用 |
 | --- | --- |
-| `novel2card_generate` | 小说（`novelPath` 或 `text`）→ 角色卡 |
+| `novel2card_generate` | 小说（`novelPath` 或 `text`）→ 角色卡；`plotOutline` 可选开关（省略=跟随档位） |
 | `novel2card_augment` | 已有卡（`cardPath`）+ 新剧情 → 完善（支持 `instruction` / `strategy` / `integrateCharacters`） |
 | `novel2card_image_card` | 图片（`imagePaths` 或 `imageDir`）→ 角色卡 |
 | `novel2card_list_results` | 列出历史任务（找回上次的 taskId / 产物目录） |

@@ -148,6 +148,11 @@ window.__ModuleLoader__.load({
       /** 生成档位：basic（默认，token 省）/ full（更细致，token 更多） */
       const [detailLevel, setDetailLevel] = useState('basic');
       /**
+       * 剧情大纲：auto = 跟随档位（完整版默认开）；on / off 强制。
+       * 逐段补充全部事件的连续叙事，作为人物档案参考并写入卡（[plot] 条目）。
+       */
+      const [plotOutline, setPlotOutline] = useState('auto');
+      /**
        * 角色卡版本：general（默认，不含成人内容）/ adult（完整包含成人内容）。
        * 默认必须是普通版 —— 不能让用户不知情就生成成人内容。
        */
@@ -385,6 +390,8 @@ window.__ModuleLoader__.load({
           fd.append('chapterRange', chapterRange || 'all');
           // 生成档位（完善任务忽略）
           fd.append('detailLevel', detailLevel === 'full' ? 'full' : 'basic');
+          // 剧情大纲：auto / on / off（只对「小说 → 卡」生效）
+          if (tab === 'generate') fd.append('plotOutline', plotOutline);
           // 角色卡版本（完善任务忽略：完善是改用户已有的卡，不该改它的性质）
           fd.append('contentMode', contentMode === 'adult' ? 'adult' : 'general');
           // 角色卡格式（同样的理由，完善任务忽略）
@@ -414,7 +421,7 @@ window.__ModuleLoader__.load({
           setError(e.message);
           setRunning(false);
         }
-      }, [tab, baseUrl, apiKey, model, title, text, strategy, chapterRange, instruction, integrateCharacters, openStream]);
+      }, [tab, baseUrl, apiKey, model, title, text, strategy, chapterRange, instruction, integrateCharacters, detailLevel, contentMode, cardFormat, plotOutline, openStream]);
 
       const cancel = useCallback(async () => {
         if (!taskId) return;
@@ -512,6 +519,17 @@ window.__ModuleLoader__.load({
             },
             h('option', { value: 'basic' }, '基础版（默认，token 少）'),
             h('option', { value: 'full' }, '完整版（人物/世界观更细，token 更多）')))
+          : null,
+
+        // 剧情大纲（仅「小说 → 卡」：逐段补充全部事件的连续叙事）
+        tab === 'generate'
+          ? h(Field, { label: '剧情大纲' },
+            h('select', {
+              className: 'n2c-select', value: plotOutline, onChange: e => setPlotOutline(e.target.value),
+            },
+            h('option', { value: 'auto' }, '跟随档位（完整版默认开启）'),
+            h('option', { value: 'on' }, '开启（逐段记录全部事件，token 更多）'),
+            h('option', { value: 'off' }, '关闭')))
           : null,
 
         // 角色卡版本（普通版默认；完善任务不改卡性质，故不显示）

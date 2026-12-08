@@ -282,6 +282,18 @@ export async function renderGenerate(mount, params) {
     el('option', { value: 'enhanced', selected: true }, '完整卡（默认，含状态栏美化与变量树）'),
     el('option', { value: 'plain' }, '普通卡（无美化、无变量，导入即用）'));
 
+  /**
+   * 剧情大纲（可选）：逐段补充全部事件的连续叙事。
+   *
+   * 用途：抽取人物档案时作参考（人设不遗漏、不矛盾），并作为卡里的
+   * `[plot] 第N段` 世界书条目（按事件名触发）。
+   * auto = 跟随档位（完整版默认开启）；on / off 强制。
+   */
+  const plotOutlineSelect = el('select', { id: 'f-plot-outline', name: 'plotOutline' },
+    el('option', { value: 'auto', selected: true }, '跟随档位（完整版默认开启）'),
+    el('option', { value: 'on' }, '开启（逐段记录全部事件，token 更多）'),
+    el('option', { value: 'off' }, '关闭'));
+
   const preview = el('div', { class: 'hint', style: { marginTop: '8px' } });
 
   /** 记住选中的文件；切页回来时用它继续（input.files 无法回填） */
@@ -550,6 +562,16 @@ export async function renderGenerate(mount, params) {
       name: 'detailLevel',
       hint: '基础版：与之前一致，token 消耗少。完整版：人物档案字段更全、写得更长、'
         + '世界观条目更细、剧情概要更长 —— 代价是更多 token 与更久时间。',
+    }),
+    field({
+      label: '剧情大纲（可选）',
+      control: plotOutlineSelect,
+      id: 'f-plot-outline',
+      name: 'plotOutline',
+      hint: '逐段补充「这一段发生了什么、谁做了什么、对方什么反应」的连续叙事。'
+        + '开启后：人物档案会参考大纲（人设更准确、不漏关键经历），'
+        + '卡里会多出 [plot] 第N段 世界书条目（按该段事件名触发）。'
+        + '跟随档位 = 完整版默认开启、基础版默认关闭；强制开启会在基础版上多花 token。',
     }),
     field({
       label: '角色卡版本',
@@ -1399,6 +1421,9 @@ export async function renderGenerate(mount, params) {
       charBatchSize: state.config.charBatchSize,
       // 主要角色定向生成（完整版默认开；基础版可手动打开）
       charMajorTargeted: state.config.charMajorTargeted,
+      // 剧情大纲：auto（跟随档位）/ true / false（undefined 会被 JSON 丢掉 → 后端按档位）
+      plotOutline: plotOutlineSelect.value === 'on' ? true
+        : plotOutlineSelect.value === 'off' ? false : undefined,
       // 完善模式：人设整合（默认开）
       ...(augmenting ? { integrateCharacters: integrateToggle.checked } : {}),
     }));

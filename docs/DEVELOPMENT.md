@@ -134,7 +134,9 @@ npm run test:form      # 表单规范审计 + 模型选择器 + 模块图完整�
 | `tests/dsh-plugin-e2e.mjs` | 115 | DSH 插件 HTTP 端到端：路由挂真服务器 + 假 LLM，跑完整「小说 → 角色卡」与「完善（带指令）」；含 SSE、产物下载、目录穿越拦截、取消；**信任栅栏**（跨站/跨源/非本机一律拒，路由逐条验证）；**打开产物目录 / 定位角色卡文件**；**Agent 工具端到端**（保存接口配置 → generate/augment 工具真实产出卡片 → list/read 找回结果） |
 | `tests/docs-links.mjs` | 13 | **文档链接与精简度**：根 README 保持 ≤300 行（拆分前 1500+ 行）、长章节已移出、`docs/` 10 篇文档齐全且都有回链、README / docs / dsh README 的相对链接无断链、docs 索引列全使用文档与技术笔记 |
 
-合计 **3554 项断言 / 46 个套件**。EJS 渲染那组断言需要 `ejs`（已列为 devDependency）；
+| `tests/plot-outline.mjs` | 31 | **剧情大纲（逐段补充，可选）**：prompt 要求（覆盖全部事件/动作反应/只写已发生）、完整版默认开启时每批一次调用且后段带前文大纲、大纲进入人物档案/事件条目/剧情简介 prompt、卡里 `[plot]` 分段条目按事件名触发、基础版默认关、强制开关、失败时事件清单兜底、meta 记录分段 |
+
+合计 **3585 项断言 / 47 个套件**。EJS 渲染那组断言需要 `ejs`（已列为 devDependency）；
 找不到引擎时会打印跳过提示而不失败，可用 `EJS_PATH` 环境变量指向任意 ejs 副本。
 
 > `tests/output-mode.mjs`、`api-config.mjs`、`filename-encoding.mjs`、`e2e.mjs` 里有几条断言

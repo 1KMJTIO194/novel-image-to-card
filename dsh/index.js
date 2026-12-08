@@ -322,6 +322,13 @@ export function apply(ctx) {
       contentMode: String(fields.contentMode || 'general'),
       // 角色卡格式：enhanced（默认，含美化与变量）/ plain（普通卡，都无）
       cardFormat: String(fields.cardFormat || 'enhanced'),
+      // 剧情大纲：auto / on / off（只对小说生成生效）
+      options: (() => {
+        const v = String(fields.plotOutline || 'auto');
+        if (v === 'on') return { plotOutline: true };
+        if (v === 'off') return { plotOutline: false };
+        return {};
+      })(),
       preset: null,
     }));
     return sendJson(res, 200, { taskId: job.taskId, kind });

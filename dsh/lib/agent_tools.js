@@ -226,6 +226,7 @@ function generateTool(baseDir) {
         detailLevel: { type: 'string', enum: ['basic', 'full'], description: '生成档位：basic 省 token（默认）；full 更细（事件按剧情段落写、主要角色按出场章节取样）' },
         contentMode: { type: 'string', enum: ['general', 'adult'], description: '角色卡版本：general 普通（默认）/ adult 成人' },
         cardFormat: { type: 'string', enum: ['enhanced', 'plain'], description: '角色卡格式：enhanced 完整卡（默认，含状态栏与变量）/ plain 普通卡（无美化与变量）' },
+        plotOutline: { type: 'boolean', description: '是否生成「剧情大纲」（逐段补充全部事件的连续叙事，作为人物档案参考并写入 [plot] 条目）。省略 = 跟随档位（完整版默认开启）' },
         chapterRange: { type: 'string', description: '章节范围：all（默认）/ 1-10 / 1,3,5' },
         ...LLM_PARAMS,
       },
@@ -256,6 +257,7 @@ function generateTool(baseDir) {
           detailLevel: oneOf(['basic', 'full'], a.detailLevel, 'basic', 'detailLevel'),
           contentMode: oneOf(['general', 'adult'], a.contentMode, 'general', 'contentMode'),
           cardFormat: oneOf(['enhanced', 'plain'], a.cardFormat, 'enhanced', 'cardFormat'),
+          ...(typeof a.plotOutline === 'boolean' ? { options: { plotOutline: a.plotOutline } } : {}),
         }),
       });
       return describeTask(job, {
