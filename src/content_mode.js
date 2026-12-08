@@ -74,6 +74,36 @@ export const ADULT_MODE_RULE = [
 ].join('\n');
 
 /**
+ * 成人版 **+ 完整版**：性描写要写细。
+ *
+ * 为什么需要单加这一条（实测检查发现的问题）：
+ *   `ADULT_MODE_RULE` 在两档都生效，但 `FULL_CHARACTER_RULE` 的字数下限只覆盖
+ *   appearance / clothing / background / personality / 言行举止，
+ *   **完全没有提两个成人字段** —— 也就是说"完整版"和"基础版"在
+ *   `erotic_abilities` / `私处细节描写` 上的要求一模一样，
+ *   完整版多花的 token 没有换来更细的性描写。
+ *
+ * 所以这条只在「成人版 + 完整版」同时成立时追加：给成人字段明确细节与字数要求，
+ * 但**不突破**两条底线 —— 没依据就写「未提及」不编造；未成年角色写「不适用」。
+ */
+export const ADULT_FULL_DETAIL_RULE = [
+  '',
+  '【成人版 · 完整版：性描写要写细】',
+  '- `erotic_abilities` 有资料依据时必须写详细（≥120 字）：',
+  '  写清敏感部位（哪里 + 被怎么刺激 + 角色当时的反应）、癖好与边界、',
+  '  特殊体质或功法对性事的影响；确实没有依据才写「未提及」。',
+  '- `私处细节描写` 按「乳房 / 小穴 / 肛门」三项分别写：外观（形状/颜色/毛发/状态）',
+  '  与相关经历（被谁怎么对待、角色什么反应）；有依据的一项 ≥60 字，',
+  '  没依据的写「未提及」，**不要编造**。',
+  '- 性经历要写到「与谁、做了什么、角色当时反应/结果」；可以写在 `erotic_abilities`',
+  '  或 `background` 里，但必须是原文明确写出/发生过的事。',
+  '- 与性相关的身体细节（乳量、体型、皮肤触感等）可以并入 `appearance` / `clothing`',
+  '  对应部位，按完整版的分层要求写全。',
+  '- 底线不变：只写**成年角色**；资料显示/暗示未成年时成人字段写「不适用」，',
+  '  不写任何性内容；不要写原文没有的桥段。',
+].join('\n');
+
+/**
  * 给 prompt 追加版本规则。
  *
  * @param {string} prompt 原 prompt
@@ -82,12 +112,16 @@ export const ADULT_MODE_RULE = [
  *    character —— 小说路径的人物档案（含成人字段模板）
  *    summary   —— 图片路径的信息总结（人物字段里没有成人键，但可能写进 appearance 等）
  *    none      —— 只加年龄底线
+ * @param {{full?:boolean}} [opts]
+ *   full —— 是否完整版；成人版 + 完整版时追加 `ADULT_FULL_DETAIL_RULE`
+ *   （成人版 + 基础版保持原样，不增加 token 与要求）
  */
-export function withContentRules(prompt, mode, kind = 'none') {
+export function withContentRules(prompt, mode, kind = 'none', { full = false } = {}) {
   const adult = isAdultMode(mode);
   let out = String(prompt || '');
   if (kind === 'character' || kind === 'summary') {
     out += adult ? ADULT_MODE_RULE : GENERAL_MODE_RULE;
+    if (adult && full) out += ADULT_FULL_DETAIL_RULE;
   }
   out += ADULT_BASELINE_RULE;
   return out;

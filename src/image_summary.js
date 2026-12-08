@@ -253,6 +253,7 @@ export async function extractCardSummary(cfg = {}) {
    */
   const system = withContentRules(
     withDetailRules(S.STEP_IMAGE_SUMMARY, level, 'summary'), contentMode, 'summary',
+    { full: isFull(level) },
   );
 
   const hint = String(cfg.hint || '').trim();

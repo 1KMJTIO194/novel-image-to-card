@@ -20,7 +20,7 @@
  */
 import { stripImageFraming } from './image_summary.js';
 import { NPC_TIERS } from './tiers.js';
-import { detailPreset } from './detail_level.js';
+import { detailPreset, isFull } from './detail_level.js';
 import { withContentRules } from './content_mode.js';
 import * as S from './steps.js';
 
@@ -199,7 +199,7 @@ export async function refineMainAppearance(cfg = {}) {
    * 版本规则也要带给这一个请求：普通版不许写成成人内容，
    * 成人版允许更直白的身体描写（但仍只能写画面能支持的）。
    */
-  const detailPrompt = withContentRules(S.STEP_IMAGE_DETAIL, contentMode, 'summary');
+  const detailPrompt = withContentRules(S.STEP_IMAGE_DETAIL, contentMode, 'summary', { full: isFull(detailLevel) });
 
   const result = { refined: [], skipped: [] };
   if (!summary || !Array.isArray(summary.characters) || !summary.characters.length) return result;

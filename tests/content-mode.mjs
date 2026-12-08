@@ -112,6 +112,39 @@ console.log('\n【3】prompt 规则：普通版禁止、成人版要求写具体
 }
 
 // ============================================================
+console.log('\n【3b】成人版 + 完整版：性描写要写细（两档不再一样）');
+{
+  const D = await import(pathToFileURL(path.join(ROOT, 'src/detail_level.js')).href);
+  const mark = '性描写要写细';
+  const adultFull = C.withContentRules('P', 'adult', 'character', { full: true });
+  const adultBasic = C.withContentRules('P', 'adult', 'character', { full: false });
+  const genFull = C.withContentRules('P', 'general', 'character', { full: true });
+
+  ok('成人+完整版 prompt 追加「性描写要写细」', adultFull.includes(mark), '');
+  ok('成人+基础版**不**追加（基础版 token/要求保持原样）', !adultBasic.includes(mark), '');
+  ok('普通+完整版**不**追加（普通版不写成人内容）', !genFull.includes(mark), '');
+  ok('图片总结路径（kind=summary）成人+完整版同样追加',
+    C.withContentRules('P', 'adult', 'summary', { full: true }).includes(mark), '');
+
+  ok('新规则要求 erotic_abilities 有依据时写详细并给字数下限',
+    /erotic_abilities/.test(adultFull) && /≥120 字/.test(adultFull), '');
+  ok('新规则要求私处三项分别写且给字数下限',
+    /乳房/.test(adultFull) && /小穴/.test(adultFull) && /肛门/.test(adultFull) && /≥60 字/.test(adultFull), '');
+  ok('新规则要求性经历写清「与谁/做了什么/反应」',
+    /与谁、做了什么、角色当时反应/.test(adultFull), '');
+  ok('新规则保留“没依据写未提及、不编造”', /不要编造/.test(adultFull), '');
+  ok('成人+完整版仍以年龄底线结尾',
+    adultFull.trimEnd().endsWith('成人字段一律写「不适用」。'), '');
+
+  /**
+   * 回归说明：完整版自身的规则**不覆盖**两个成人字段 ——
+   * 这正是之前"完整版 vs 基础版成人描写一样细"的原因。
+   */
+  ok('完整版人物规则本身不管成人字段（所以需要联动规则）',
+    !/erotic_abilities|私处细节/.test(D.FULL_CHARACTER_RULE), '');
+}
+
+// ============================================================
 console.log('\n【4】图片路径：普通版/成人版渲染差异（真跑装配）');
 {
   const profiles = [{ name: '甲', appearance: '黑发', clothing: '白衣', imageIndex: 0 }];
@@ -175,6 +208,8 @@ console.log('\n【6】接线：小说 / 图片 / 插件 / CLI / 两个页面');
 
   ok('pipeline 归一化版本', /normalizeContentMode\(config\.contentMode\)/.test(pipe), '');
   ok('pipeline 人物 prompt 带版本规则', /withContentRules\(/.test(pipe) && /contentMode, 'character'/.test(pipe), '');
+  ok('pipeline 人物 prompt 传入完整版标记（联动成人加码规则）',
+    /contentMode, 'character',\s*\{ full: isFull\(detailLevel\) \}/.test(pipe), '');
   ok('pipeline 落盘前删成人字段（普通版）', /applyContentModeToCharItem/.test(pipe), '');
   ok('pipeline meta 记录版本', /contentMode,/.test(pipe), '');
   ok('pipeline 有默认普通版兜底', /normalizeContentMode\(config\.contentMode\)/.test(pipe), '');

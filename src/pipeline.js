@@ -143,9 +143,11 @@ export async function runPipeline(config, send) {
   const cardFormat = normalizeCardFormat(config.cardFormat);
   const promptChar = withContentRules(
     withDetailRules(S.STEP_5_CHARACTER, detailLevel, 'character'), contentMode, 'character',
+    { full: isFull(detailLevel) },
   );
   const promptCharBatch = withContentRules(
     withDetailRules(S.STEP_5_CHARACTER_BATCH, detailLevel, 'character'), contentMode, 'character',
+    { full: isFull(detailLevel) },
   );
   const promptWorldbook = withDetailRules(S.STEP_5_WORLDBOOK, detailLevel, 'worldbook');
   const promptWorldbookItems = withDetailRules(S.STEP_5_WORLDBOOK_ITEMS, detailLevel, 'worldbook');
