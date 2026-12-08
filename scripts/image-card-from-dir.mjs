@@ -27,6 +27,9 @@ const {
 } = await import(pathToFileURL(path.join(ROOT, 'src/image_card.js')).href);
 const { extractCardSummary } = await import(pathToFileURL(path.join(ROOT, 'src/image_summary.js')).href);
 const { planSlices, loadSharp } = await import(pathToFileURL(path.join(ROOT, 'src/image_slice.js')).href);
+const { normalizeContentMode, describeContentMode } = await import(
+  pathToFileURL(path.join(ROOT, 'src/content_mode.js')).href
+);
 
 /** 极简参数解析 */
 function parseArgs(argv) {
@@ -46,7 +49,7 @@ function parseArgs(argv) {
 const args = parseArgs(process.argv.slice(2));
 const dir = args._[0];
 if (!dir) {
-  console.error('用法: node scripts/image-card-from-dir.mjs <图片目录> [--title 名称] [--hint 补充设定] [--batch 6] [--dry-run]');
+  console.error('用法: node scripts/image-card-from-dir.mjs <图片目录> [--title 名称] [--hint 补充设定] [--batch 6] [--content-mode restricted|basic|adult] [--full] [--plain] [--dry-run]');
   process.exit(2);
 }
 
@@ -71,10 +74,12 @@ const dryRun = !!args['dry-run'];
 /** 生成档位：默认基础版；--full 更细但更耗 token */
 const detailLevel = args.full ? 'full' : 'basic';
 /**
- * 角色卡版本：默认普通版（不含成人内容）；--adult 生成完整成人版。
- * 默认必须是普通版 —— 不能让用户不知情就产出成人内容。
+ * 内容版本：默认限制版（回避成人内容）；可用 `--content-mode basic|adult|restricted`，
+ * 或 `--adult`（等价 adult）。默认必须是限制版 —— 不能让用户不知情就产出成人内容。
  */
-const contentMode = args.adult ? 'adult' : 'general';
+const contentMode = normalizeContentMode(
+  args['content-mode'] ?? (args.adult ? 'adult' : 'restricted'),
+);
 /**
  * 角色卡格式：默认完整卡（含美化与变量）；--plain 产普通卡（都无，导入即用）。
  * 普通卡还会省掉一次状态栏 LLM 调用。
@@ -84,7 +89,7 @@ const cardFormat = args.plain ? 'plain' : 'enhanced';
 console.log(`目录: ${absDir}`);
 console.log(`图片: ${images.length} 张（前 3 张：${images.slice(0, 3).map(p => path.basename(p)).join(', ')}）`);
 console.log(`档位: ${detailLevel === 'full' ? '完整版（更细，token 更高）' : '基础版'}`);
-console.log(`版本: ${contentMode === 'adult' ? '成人版（完整包含成人内容；出场角色须成年）' : '普通版（不含成人内容）'}`);
+console.log(`内容版本: ${describeContentMode(contentMode)}`);
 console.log(`格式: ${cardFormat === 'plain' ? '普通卡（无美化、无变量，导入即用）' : '完整卡（含状态栏美化与变量树）'}`);
 console.log(`标题: ${title}`);
 

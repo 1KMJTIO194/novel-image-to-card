@@ -1,46 +1,59 @@
 /**
- * 角色卡版本：**普通版（不含成人内容） / 成人版（完整包含成人内容）**。
+ * 角色卡内容版本：**限制版 / 基础版 / 成人版**。
  *
  * 用户要求（原话）：
- *   「角色卡增加一个生成普通角色卡（不含成人内容的角色卡）
- *     生成成人版角色卡（完整的包含成人内容的角色卡）的功能」
+ *   「增加为限制版，基础版，成人版三个版本：
+ *     限制版回避成人内容，基础版不用刻意回避成人内容，
+ *     成人版增加对成人内容的详细描写」
  *
- * 设计原则：
- *   ① **普通版是默认**。不传 / 传错时一律按普通版 —— 宁可少写，不能让用户
- *      在不知情的情况下生成成人内容。
- *   ② 普通版不能只靠 prompt：模型经常无视"不要写"的指令，所以**代码里再删一道**
- *      （`stripAdultFieldsFromYaml`）。成人字段（`erotic_abilities`、
- *      `私处细节描写`）直接移除，不留空行占位。
- *   ③ 成人版要求**出场角色均为成年（18+）**。资料显示/暗示未成年时，
- *      即使选了成人版也不写成人内容 —— 这条写进 prompt，并在成人版说明里告知用户。
- *   ④ 图片路径特殊：画面能提供的是**可见事实**（体型、衣着、裸露程度），
- *      无法提供"私处细节"这类设定。所以图片路径的成人字段只在**转录文字明确写了**
- *      的时候才写，否则写「未提及」——不编造。
+ * 三档语义：
+ *   · **限制版（默认）**：明确不写成人内容；代码层**删除**成人字段（不只靠 prompt）。
+ *     这是默认值 —— 不能在用户不知情时产出成人内容。
+ *   · **基础版**：不刻意回避，也不刻意展开。原文有成人内容就如实写，
+ *     没有就不编造；成人字段可写可不写，不加细节要求。
+ *   · **成人版**：要求把成人字段写具体（敏感点/癖好/边界/私处分项）；
+ *     完整版档位下再追加字数与细节要求（`ADULT_FULL_DETAIL_RULE`）。
+ *
+ * 不变的两条底线：
+ *   ① **年龄底线**：出场角色须成年；资料显示/暗示未成年时不写其成人内容（三档都加）。
+ *   ② 限制版的成人字段由**代码**兜底删除（模型经常无视"不要写"）。
+ *
+ * 兼容：旧值 `general` / `普通版` 一律映射为 `restricted`（历史前端/脚本仍在传）。
  */
 
-/** 合法版本 */
-export const CONTENT_MODES = ['general', 'adult'];
+/** 合法版本（顺序即 UI 展示顺序） */
+export const CONTENT_MODES = ['restricted', 'basic', 'adult'];
+
+/** 旧名保留：历史代码/测试里叫 general，语义等于限制版 */
+export const GENERAL_MODE = 'restricted';
 
 /**
- * 归一化。默认普通版；`adult` / `成人版` / `r18` 认作成人版。
+ * 归一化。默认限制版；`adult` / `成人版` / `r18` / `nsfw` 认作成人版；
+ * `basic` / `基础版` 认作基础版；`general` / `普通版` / 乱值 → 限制版。
  */
 export function normalizeContentMode(v) {
   const s = String(v ?? '').trim().toLowerCase();
   if (s === 'adult' || s === 'r18' || s === '18+' || s === '成人版' || s === 'nsfw') return 'adult';
-  return 'general';
+  if (s === 'basic' || s === '基础版' || s === 'standard' || s === 'normal') return 'basic';
+  return 'restricted';
 }
 
 export function isAdultMode(mode) {
   return normalizeContentMode(mode) === 'adult';
 }
 
-/** 成人字段名（普通版要移除的键） */
+/** 限制版：唯一会**删除**成人字段的版本 */
+export function isRestrictedMode(mode) {
+  return normalizeContentMode(mode) === 'restricted';
+}
+
+/** 成人字段名（限制版要移除的键） */
 export const ADULT_FIELD_KEYS = ['erotic_abilities', '私处细节描写'];
 
 /**
- * 两档都要遵守的底线：出场角色须成年。
+ * 三档都要遵守的底线：出场角色须成年。
  *
- * 放在两档共用的规则里：普通版本来就不写成人内容，这条只是把"不写"的理由说清；
+ * 放在共用的规则里：限制版/基础版本来就不刻意写成人内容，这条只是把理由说清；
  * 成人版靠它兜住"资料里出现未成年角色"的情况。
  */
 export const ADULT_BASELINE_RULE = [
@@ -51,14 +64,33 @@ export const ADULT_BASELINE_RULE = [
   '成人字段一律写「不适用」。',
 ].join('\n');
 
-/** 普通版：明确不写成人内容 */
-export const GENERAL_MODE_RULE = [
+/**
+ * 限制版：明确不写成人内容（GENERAL_MODE_RULE 是历史名字，保留兼容）。
+ */
+export const RESTRICTED_MODE_RULE = [
   '',
-  '【本卡为普通版（不含成人内容）】',
+  '【本卡为限制版（回避成人内容）】',
   '- 不要写任何性描写、性行为、性器官描写或性暗示内容。',
   '- `erotic_abilities` 与 `私处细节描写` 这两个字段**整段省略**，不要写、也不要留空行占位。',
   '- `preferences` 只写日常喜好与厌恶（食物、场所、事物、人），不要写性偏好。',
   '- 性格、关系、经历照常写细，只是不涉及成人内容。',
+].join('\n');
+/** 历史名字（旧代码/文档引用 general 模式） */
+export const GENERAL_MODE_RULE = RESTRICTED_MODE_RULE;
+
+/**
+ * 基础版：**不刻意回避**成人内容。
+ *
+ * 用户原话「基础版不用刻意回避成人内容」——所以这里既不禁止、也不额外加码：
+ * 原文写了什么就如实写，原文没写的不要编造；想更细请选成人版。
+ */
+export const BASIC_MODE_RULE = [
+  '',
+  '【本卡为基础版（不刻意回避成人内容）】',
+  '- 按原文/资料**如实写**：原文有性/露骨内容时正常写出来，不必刻意回避或淡化。',
+  '- 但**不要额外加码**：不要求展开细节、不要求补写资料没提到的性设定（想要详细描写请选成人版）。',
+  '- `erotic_abilities` / `私处细节描写`：原文有依据时可以写；没有依据就写「未提及」，不要编造。',
+  '- 只写**成年角色**的性内容（见下方年龄底线）。',
 ].join('\n');
 
 /** 成人版：把成人字段写具体（但仍受事实与年龄底线约束） */
@@ -107,21 +139,26 @@ export const ADULT_FULL_DETAIL_RULE = [
  * 给 prompt 追加版本规则。
  *
  * @param {string} prompt 原 prompt
- * @param {'general'|'adult'} mode
+ * @param {'restricted'|'basic'|'adult'} mode
  * @param {'character'|'summary'|'none'} [kind]
  *    character —— 小说路径的人物档案（含成人字段模板）
  *    summary   —— 图片路径的信息总结（人物字段里没有成人键，但可能写进 appearance 等）
  *    none      —— 只加年龄底线
  * @param {{full?:boolean}} [opts]
  *   full —— 是否完整版；成人版 + 完整版时追加 `ADULT_FULL_DETAIL_RULE`
- *   （成人版 + 基础版保持原样，不增加 token 与要求）
  */
 export function withContentRules(prompt, mode, kind = 'none', { full = false } = {}) {
-  const adult = isAdultMode(mode);
+  const m = normalizeContentMode(mode);
   let out = String(prompt || '');
   if (kind === 'character' || kind === 'summary') {
-    out += adult ? ADULT_MODE_RULE : GENERAL_MODE_RULE;
-    if (adult && full) out += ADULT_FULL_DETAIL_RULE;
+    if (m === 'adult') {
+      out += ADULT_MODE_RULE;
+      if (full) out += ADULT_FULL_DETAIL_RULE;
+    } else if (m === 'basic') {
+      out += BASIC_MODE_RULE;
+    } else {
+      out += RESTRICTED_MODE_RULE;
+    }
   }
   out += ADULT_BASELINE_RULE;
   return out;
@@ -169,22 +206,29 @@ export function stripAdultFieldsFromYaml(text) {
 /**
  * 按版本处理一条人物条目（小说路径的产出）。
  *
+ * **只有限制版会删成人字段**；基础版/成人版原样保留。
+ *
  * @param {object} item 人物条目（含 content / content_yaml）
- * @param {string} mode
+ * @param {'restricted'|'basic'|'adult'} mode
  * @returns {object} 新对象（不修改入参）
  */
 export function applyContentModeToCharItem(item, mode) {
   if (!item || typeof item !== 'object') return item;
-  if (isAdultMode(mode)) return item;          // 成人版原样
+  if (!isRestrictedMode(mode)) return item;
   const next = { ...item };
   if (typeof next.content === 'string') next.content = stripAdultFieldsFromYaml(next.content);
   if (typeof next.content_yaml === 'string') next.content_yaml = stripAdultFieldsFromYaml(next.content_yaml);
   return next;
 }
 
-/** 给用户看的档位说明（UI / 日志用） */
+/** 给用户看的版本说明（UI / 日志用） */
 export function describeContentMode(mode) {
-  return isAdultMode(mode)
-    ? '成人版（完整包含成人内容；出场角色须全员成年）'
-    : '普通版（不含成人内容）';
+  switch (normalizeContentMode(mode)) {
+    case 'adult':
+      return '成人版（详细描写成人内容；出场角色须全员成年）';
+    case 'basic':
+      return '基础版（不刻意回避成人内容；不额外展开细节）';
+    default:
+      return '限制版（回避成人内容）';
+  }
 }

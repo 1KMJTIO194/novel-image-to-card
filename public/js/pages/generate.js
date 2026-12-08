@@ -262,14 +262,15 @@ export async function renderGenerate(mount, params) {
     el('option', { value: 'full' }, '完整版（更细致，token 更多）'));
 
   /**
-   * 角色卡版本：普通版（默认，不含成人内容）/ 成人版（完整包含成人内容）。
+   * 角色卡内容版本：限制版（默认，回避成人内容）/ 基础版（不刻意回避）/
+   * 成人版（详细描写成人内容）。
    *
-   * 默认必须是普通版；成人版通过 `contentMode=adult` 传给后端，
-   * 后端会在 prompt 层要求写具体、并强制"出场角色须成年"。
+   * 默认必须是限制版；三档都要求出场的性内容角色为成年人。
    */
   const contentModeSelect = el('select', { id: 'f-content-mode', name: 'contentMode' },
-    el('option', { value: 'general', selected: true }, '普通版（默认，不含成人内容）'),
-    el('option', { value: 'adult' }, '成人版（完整包含成人内容）'));
+    el('option', { value: 'restricted', selected: true }, '限制版（默认，回避成人内容）'),
+    el('option', { value: 'basic' }, '基础版（不刻意回避成人内容）'),
+    el('option', { value: 'adult' }, '成人版（详细描写成人内容）'));
 
   /**
    * 角色卡格式：普通卡（无美化、无变量）/ 完整卡（有美化、有变量）。
@@ -574,12 +575,14 @@ export async function renderGenerate(mount, params) {
         + '跟随档位 = 完整版默认开启、基础版默认关闭；强制开启会在基础版上多花 token。',
     }),
     field({
-      label: '角色卡版本',
+      label: '角色卡内容版本',
       control: contentModeSelect,
       id: 'f-content-mode',
       name: 'contentMode',
-      hint: '普通版：不含任何成人内容，成人字段整段省略。成人版：完整包含成人内容'
-        + '（erotic_abilities / 私处细节描写 写具体）。成人版要求出场角色均为成年人；'
+      hint: '限制版（默认）：不写成人内容，成人字段代码删除。'
+        + '基础版：不刻意回避——原文有成人内容就如实写，但不额外展开细节。'
+        + '成人版：详细描写成人内容（erotic_abilities / 私处细节描写 写具体；'
+        + '配合「完整版」档位还有字数下限）。三档都要求性内容的角色为成年人，'
         + '资料显示未成年时不会写成人内容。',
     }),
     field({
@@ -1398,8 +1401,8 @@ export async function renderGenerate(mount, params) {
     fd.append('title', titleInput.value.trim() || novel.name.replace(/\.[^.]+$/, ''));
     // 生成档位：basic / full（完善已有卡的路径不用它，那是另一套逻辑）
     fd.append('detailLevel', levelSelect.value === 'full' ? 'full' : 'basic');
-    // 角色卡版本：general（默认）/ adult
-    fd.append('contentMode', contentModeSelect.value === 'adult' ? 'adult' : 'general');
+    // 内容版本：restricted（默认）/ basic / adult
+    fd.append('contentMode', contentModeSelect.value);
     // 角色卡格式：enhanced（默认）/ plain（无美化、无变量）
     fd.append('cardFormat', cardFormatSelect.value === 'plain' ? 'plain' : 'enhanced');
     fd.append('limits', JSON.stringify(state.config.limits));

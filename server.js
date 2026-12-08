@@ -32,7 +32,7 @@ import {
 import { extractCardSummary } from './src/image_summary.js';
 import { refineMainAppearance } from './src/image_detail.js';
 import { normalizeDetailLevel } from './src/detail_level.js';
-import { normalizeContentMode } from './src/content_mode.js';
+import { normalizeContentMode, describeContentMode } from './src/content_mode.js';
 import { normalizeCardFormat } from './src/card_format.js';
 import { summarizeAugment, summarizeGenerate, renderSummaryMarkdown } from './src/summary.js';
 
@@ -1041,15 +1041,13 @@ app.post(
       }
 
       /**
-       * 角色卡版本：普通版（默认，不含成人内容）/ 成人版。
-       * 普通版会在 prompt 与落盘两层都拦住成人内容。
+       * 角色卡版本：限制版（默认，回避成人内容）/ 基础版（不刻意回避）/ 成人版（详细描写）。
+       * 限制版会在 prompt 与落盘两层都拦住成人内容；基础版不额外加要求也不删字段。
        */
       const contentMode = normalizeContentMode(req.body?.contentMode ?? opts.contentMode);
       send('progress', {
         step: 'Init',
-        msg: contentMode === 'adult'
-          ? '角色卡版本：成人版（完整包含成人内容；要求出场角色均为成年）'
-          : '角色卡版本：普通版（不含成人内容）',
+        msg: `角色卡版本：${describeContentMode(contentMode)}`,
         ts: Date.now(),
       });
 
@@ -1352,7 +1350,7 @@ app.post(
         sawImage: vision.sawImage,
         // 生成档位（basic / full）—— 事后核对 token 花在哪、卡为何更细
         detailLevel,
-        // 角色卡版本（general / adult）
+        // 内容版本（restricted / basic / adult）
         contentMode,
         // 角色卡格式（enhanced / plain）
         cardFormat,

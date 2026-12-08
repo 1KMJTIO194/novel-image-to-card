@@ -247,7 +247,8 @@ export async function renderImageCard(mount) {
   el('option', { value: 'full' }, '完整版（更细致，token 更多）'));
 
   /**
-   * 角色卡版本：普通版（默认，不含成人内容）/ 成人版（完整包含成人内容）。
+   * 角色卡内容版本：限制版（默认，回避成人内容）/ 基础版（不刻意回避）/
+   * 成人版（详细描写成人内容）。
    *
    * 图片路径的特殊之处：画面能给的是"看得见的体型与衣着"，
    * 给不了"私处细节"这类设定。所以成人版也**只写转录文字明确写了的**，
@@ -256,8 +257,9 @@ export async function renderImageCard(mount) {
   const contentModeSelect = el('select', {
     id: 'image-card-content-mode', name: 'contentMode',
   },
-  el('option', { value: 'general', selected: true }, '普通版（默认，不含成人内容）'),
-  el('option', { value: 'adult' }, '成人版（完整包含成人内容）'));
+  el('option', { value: 'restricted', selected: true }, '限制版（默认，回避成人内容）'),
+  el('option', { value: 'basic' }, '基础版（不刻意回避成人内容）'),
+  el('option', { value: 'adult' }, '成人版（详细描写成人内容）'));
 
   /**
    * 角色卡格式：普通卡（无美化、无变量）/ 完整卡（有美化、有变量）。
@@ -281,11 +283,12 @@ export async function renderImageCard(mount) {
         + '世界观条目更多更长、会精修更多主要角色 —— 代价是更多 token 与更久时间。',
     }),
     field({
-      label: '角色卡版本', control: contentModeSelect,
+      label: '角色卡内容版本', control: contentModeSelect,
       id: 'image-card-content-mode', name: 'contentMode',
-      hint: '普通版：不含任何成人内容，成人字段整段省略。成人版：允许更直白的身体描写，'
-        + '并补写成人字段（只写转录文字明确提到的，没写到写「未提及」）。'
-        + '成人版要求出场角色均为成年人。',
+      hint: '限制版（默认）：不写成人内容，成人字段代码清空。'
+        + '基础版：不刻意回避——转录文字里有成人内容就如实写，不额外展开。'
+        + '成人版：允许更直白的描写并补写成人字段（只写转录文字明确提到的，'
+        + '没写到写「未提及」）。三档都只写成年角色。',
     }),
     field({
       label: '角色卡格式', control: cardFormatSelect,
@@ -501,8 +504,8 @@ export async function renderImageCard(mount) {
     fd.append('wantWorldbook', worldToggle.checked ? 'true' : 'false');
     // 生成档位：basic / full
     fd.append('detailLevel', levelSelect.value === 'full' ? 'full' : 'basic');
-    // 角色卡版本：general（默认）/ adult
-    fd.append('contentMode', contentModeSelect.value === 'adult' ? 'adult' : 'general');
+    // 内容版本：restricted（默认）/ basic / adult
+    fd.append('contentMode', contentModeSelect.value);
     // 角色卡格式：enhanced（默认）/ plain（无美化、无变量）
     fd.append('cardFormat', cardFormatSelect.value === 'plain' ? 'plain' : 'enhanced');
     // 主要角色外观精修（服务端 options.refineMainAppearance）

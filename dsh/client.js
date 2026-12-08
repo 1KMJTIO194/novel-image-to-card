@@ -153,10 +153,10 @@ window.__ModuleLoader__.load({
        */
       const [plotOutline, setPlotOutline] = useState('auto');
       /**
-       * 角色卡版本：general（默认，不含成人内容）/ adult（完整包含成人内容）。
-       * 默认必须是普通版 —— 不能让用户不知情就生成成人内容。
+       * 角色卡内容版本：restricted（默认，回避成人内容）/ basic（不刻意回避）/
+       * adult（详细描写成人内容）。默认必须是限制版 —— 不能让用户不知情就生成成人内容。
        */
-      const [contentMode, setContentMode] = useState('general');
+      const [contentMode, setContentMode] = useState('restricted');
       /**
        * 角色卡格式：enhanced（默认，含状态栏美化与变量树）/ plain（普通卡，都无）。
        * 默认保持完整卡，与旧行为一致。
@@ -393,7 +393,7 @@ window.__ModuleLoader__.load({
           // 剧情大纲：auto / on / off（只对「小说 → 卡」生效）
           if (tab === 'generate') fd.append('plotOutline', plotOutline);
           // 角色卡版本（完善任务忽略：完善是改用户已有的卡，不该改它的性质）
-          fd.append('contentMode', contentMode === 'adult' ? 'adult' : 'general');
+          fd.append('contentMode', contentMode);
           // 角色卡格式（同样的理由，完善任务忽略）
           fd.append('cardFormat', cardFormat === 'plain' ? 'plain' : 'enhanced');
           if (tab === 'augment') {
@@ -532,17 +532,19 @@ window.__ModuleLoader__.load({
             h('option', { value: 'off' }, '关闭')))
           : null,
 
-        // 角色卡版本（普通版默认；完善任务不改卡性质，故不显示）
+        // 内容版本（限制版默认；完善任务不改卡性质，故不显示）
         tab !== 'augment'
-          ? h(Field, { label: '角色卡版本' },
+          ? h(Field, { label: '角色卡内容版本' },
             h('div', { className: 'n2c-col' },
               h('select', {
                 className: 'n2c-select', value: contentMode, onChange: e => setContentMode(e.target.value),
               },
-              h('option', { value: 'general' }, '普通版（默认，不含成人内容）'),
-              h('option', { value: 'adult' }, '成人版（完整包含成人内容）')),
+              h('option', { value: 'restricted' }, '限制版（默认，回避成人内容）'),
+              h('option', { value: 'basic' }, '基础版（不刻意回避成人内容）'),
+              h('option', { value: 'adult' }, '成人版（详细描写成人内容）')),
               h('div', { className: 'n2c-hint' },
-                '成人版要求出场角色均为成年人；资料显示未成年时不会写成人内容。')))
+                '三档都只写成年角色的性内容；限制版会由代码直接移除成人字段，'
+                + '基础版如实写但不额外展开，成人版写具体（配合完整档位还有字数下限）。')))
           : null,
 
         // 角色卡格式（普通卡无美化无变量；完善任务不改卡性质，故不显示）

@@ -20,11 +20,9 @@ import { pMap } from './utils.js';
 import * as S from './steps.js';
 import { normalizeDetailLevel, withDetailRules, isFull } from './detail_level.js';
 import {
-  normalizeContentMode, withContentRules, stripAdultFieldsFromYaml, describeContentMode, isAdultMode,
+  normalizeContentMode, withContentRules, stripAdultFieldsFromYaml, describeContentMode,
+  isRestrictedMode,
 } from './content_mode.js';
-
-/** 内联别名，避免和 isAdultMode 的语义混淆（都表示"是否成人版"） */
-const isAdultModeEnabled = isAdultMode;
 
 /** 指涉图片本身的词 —— 出现在卡里就说明模型在描述图，而不是写设定 */
 const IMAGE_WORDS = /(图片|画面中|画面里|画面为|截图中|截图的|图中|本图|该图|此图|头像中|头像的|像素|分辨率|构图|封面排版|界面截图)/;
@@ -271,10 +269,11 @@ export async function extractCardSummary(cfg = {}) {
     summary.detailLevel = level;
     summary.contentMode = contentMode;
     /**
-     * 普通版：**代码兜底清空成人字段**（prompt 已经要求省略，但模型可能照写）。
+     * 限制版：**代码兜底清空成人字段**（prompt 已经要求省略，但模型可能照写）。
+     * 基础版/成人版保留模型写出的内容（基础版不刻意回避、成人版要求写细）。
      * 清空而不是删键，是为了让后续渲染逻辑看到"没有内容"直接跳过。
      */
-    if (!isAdultModeEnabled(contentMode)) {
+    if (isRestrictedMode(contentMode)) {
       for (const c of summary.characters) {
         c.eroticAbilities = '';
         c.privateDetails = '';

@@ -30,18 +30,28 @@ const IC = await import(pathToFileURL(path.join(ROOT, 'src/image_card.js')).href
 const IS = await import(pathToFileURL(path.join(ROOT, 'src/image_summary.js')).href);
 
 // ============================================================
-console.log('\n【1】默认普通版：不传 / 传错都不产出成人内容');
+console.log('\n【1】三档归一化：默认限制版（不传 / 传错都不产出成人内容）');
 {
-  ok('不传 → general', C.normalizeContentMode(undefined) === 'general', '');
-  ok('空串 → general', C.normalizeContentMode('') === 'general', '');
-  ok('乱写 → general', C.normalizeContentMode('ultra') === 'general', '');
+  ok('不传 → restricted', C.normalizeContentMode(undefined) === 'restricted', '');
+  ok('空串 → restricted', C.normalizeContentMode('') === 'restricted', '');
+  ok('乱写 → restricted', C.normalizeContentMode('ultra') === 'restricted', '');
+  ok('旧值 general → restricted（兼容历史前端）', C.normalizeContentMode('general') === 'restricted', '');
+  ok('限制版 / 普通版别名', C.normalizeContentMode('限制版') === 'restricted'
+    && C.normalizeContentMode('普通版') === 'restricted', '');
+  ok('basic / 基础版 → basic', C.normalizeContentMode('basic') === 'basic'
+    && C.normalizeContentMode('基础版') === 'basic', '');
   ok('adult → adult', C.normalizeContentMode('adult') === 'adult', '');
   ok('成人版 / r18 / nsfw 都认', C.normalizeContentMode('成人版') === 'adult'
     && C.normalizeContentMode('r18') === 'adult' && C.normalizeContentMode('nsfw') === 'adult', '');
   ok('大小写容错', C.normalizeContentMode(' ADULT ') === 'adult', '');
-  ok('isAdultMode 判定', C.isAdultMode('adult') && !C.isAdultMode('general'), '');
-  ok('两档说明文字不同', C.describeContentMode('general') !== C.describeContentMode('adult'), '');
-  ok('成人版说明提到成年要求', /成年/.test(C.describeContentMode('adult')), '');
+  ok('isAdultMode 只认成人版', C.isAdultMode('adult') && !C.isAdultMode('restricted') && !C.isAdultMode('basic'), '');
+  ok('isRestrictedMode 只认限制版', C.isRestrictedMode('restricted') && !C.isRestrictedMode('basic')
+    && !C.isRestrictedMode('adult'), '');
+  ok('三档说明文字互不相同',
+    new Set([C.describeContentMode('restricted'), C.describeContentMode('basic'), C.describeContentMode('adult')]).size === 3, '');
+  ok('成人版说明提到成年与详细', /成年/.test(C.describeContentMode('adult')) && /详细/.test(C.describeContentMode('adult')), '');
+  ok('基础版说明提到不刻意回避', /不刻意回避/.test(C.describeContentMode('basic')), '');
+  ok('限制版说明提到回避', /回避/.test(C.describeContentMode('restricted')), '');
 }
 
 // ============================================================
@@ -81,34 +91,45 @@ console.log('\n【2】普通版：代码层删除成人字段（不只靠 prompt
 
   // 条目级处理
   const item = { name: '甲', content: yaml, content_yaml: yaml };
-  const g = C.applyContentModeToCharItem(item, 'general');
+  const g = C.applyContentModeToCharItem(item, 'restricted');
+  const b = C.applyContentModeToCharItem(item, 'basic');
   const a = C.applyContentModeToCharItem(item, 'adult');
-  ok('普通版处理条目：content 与 content_yaml 都清干净',
+  ok('限制版处理条目：content 与 content_yaml 都清干净',
     !/erotic_abilities/.test(g.content) && !/erotic_abilities/.test(g.content_yaml), '');
+  ok('基础版原样保留（不刻意回避也不删）', b.content === yaml && b.content_yaml === yaml, '');
   ok('成人版原样返回', a.content === yaml && a.content_yaml === yaml, '');
   ok('不修改传入对象', item.content === yaml, '');
 }
 
 // ============================================================
-console.log('\n【3】prompt 规则：普通版禁止、成人版要求写具体');
+console.log('\n【3】prompt 规则：限制版禁止、基础版如实写、成人版写具体');
 {
-  const gen = C.withContentRules('P', 'general', 'character');
+  const restricted = C.withContentRules('P', 'restricted', 'character');
+  const basic = C.withContentRules('P', 'basic', 'character');
   const adult = C.withContentRules('P', 'adult', 'character');
-  ok('普通版明确不写性描写', /不要写任何性描写/.test(gen), '');
-  ok('普通版要求整段省略两个成人字段',
-    /erotic_abilities/.test(gen) && /私处细节描写/.test(gen) && /整段省略/.test(gen), '');
-  ok('普通版限制 preferences 只写日常喜好', /日常喜好/.test(gen), '');
+
+  ok('限制版明确不写性描写', /不要写任何性描写/.test(restricted), '');
+  ok('限制版要求整段省略两个成人字段',
+    /erotic_abilities/.test(restricted) && /私处细节描写/.test(restricted) && /整段省略/.test(restricted), '');
+  ok('限制版限制 preferences 只写日常喜好', /日常喜好/.test(restricted), '');
+
+  ok('基础版说明「不刻意回避成人内容」', /不刻意回避成人内容/.test(basic), '');
+  ok('基础版要求按原文如实写、不额外加码',
+    /如实写/.test(basic) && /不要额外加码/.test(basic), '');
+  ok('基础版成人字段可写、没依据不编造',
+    /erotic_abilities/.test(basic) && /未提及/.test(basic) && /不要编造/.test(basic), '');
+  ok('基础版**不**要求整段省略成人字段', !/整段省略/.test(basic), '');
 
   ok('成人版要求写清敏感点/癖好', /敏感点/.test(adult), '');
   ok('成人版要求按三项写私处', /乳房/.test(adult) && /小穴/.test(adult) && /肛门/.test(adult), '');
   ok('成人版禁止凭空编造', /不要凭空编造/.test(adult), '');
   ok('成人版要求写具体', /写具体/.test(adult), '');
 
-  // 年龄底线：两档都有
-  ok('两档都有年龄底线', /成年人/.test(gen) && /成年人/.test(adult), '');
+  // 年龄底线：三档都有
+  ok('三档都有年龄底线', /成年人/.test(restricted) && /成年人/.test(basic) && /成年人/.test(adult), '');
   ok('年龄底线说明未成年不写成人内容', /未成年/.test(adult) && /不适用/.test(adult), '');
-  ok('kind=none 只加年龄底线', !/不要写任何性描写/.test(C.withContentRules('P', 'general', 'none'))
-    && /成年人/.test(C.withContentRules('P', 'general', 'none')), '');
+  ok('kind=none 只加年龄底线', !/不要写任何性描写/.test(C.withContentRules('P', 'restricted', 'none'))
+    && /成年人/.test(C.withContentRules('P', 'restricted', 'none')), '');
 }
 
 // ============================================================
@@ -118,11 +139,13 @@ console.log('\n【3b】成人版 + 完整版：性描写要写细（两档不再
   const mark = '性描写要写细';
   const adultFull = C.withContentRules('P', 'adult', 'character', { full: true });
   const adultBasic = C.withContentRules('P', 'adult', 'character', { full: false });
-  const genFull = C.withContentRules('P', 'general', 'character', { full: true });
+  const restrictedFull = C.withContentRules('P', 'restricted', 'character', { full: true });
+  const basicFull = C.withContentRules('P', 'basic', 'character', { full: true });
 
   ok('成人+完整版 prompt 追加「性描写要写细」', adultFull.includes(mark), '');
-  ok('成人+基础版**不**追加（基础版 token/要求保持原样）', !adultBasic.includes(mark), '');
-  ok('普通+完整版**不**追加（普通版不写成人内容）', !genFull.includes(mark), '');
+  ok('成人+基础档**不**追加（基础档 token/要求保持原样）', !adultBasic.includes(mark), '');
+  ok('限制版+完整版**不**追加（限制版不写成人内容）', !restrictedFull.includes(mark), '');
+  ok('基础版+完整版**不**追加（基础版不额外加码）', !basicFull.includes(mark), '');
   ok('图片总结路径（kind=summary）成人+完整版同样追加',
     C.withContentRules('P', 'adult', 'summary', { full: true }).includes(mark), '');
 
@@ -157,28 +180,32 @@ console.log('\n【4】图片路径：普通版/成人版渲染差异（真跑装
     scenario: '', opening: '',
   });
 
-  const gen = await IC.buildCardFromExtraction({ profiles, title: 't', summary: mkSummary(), contentMode: 'general' });
+  const gen = await IC.buildCardFromExtraction({ profiles, title: 't', summary: mkSummary(), contentMode: 'restricted' });
+  const basic = await IC.buildCardFromExtraction({ profiles, title: 't', summary: mkSummary(), contentMode: 'basic' });
   const adult = await IC.buildCardFromExtraction({ profiles, title: 't', summary: mkSummary(), contentMode: 'adult' });
   const genYaml = gen.characters[0].content_yaml;
+  const basicYaml = basic.characters[0].content_yaml;
   const adultYaml = adult.characters[0].content_yaml;
 
-  ok('普通版人物条目无成人字段', !/erotic_abilities/.test(genYaml) && !/私处细节描写/.test(genYaml), genYaml);
-  ok('普通版条目仍有正常字段', /name: 甲/.test(genYaml) && /appearance: \|/.test(genYaml), '');
+  ok('限制版人物条目无成人字段', !/erotic_abilities/.test(genYaml) && !/私处细节描写/.test(genYaml), genYaml);
+  ok('限制版条目仍有正常字段', /name: 甲/.test(genYaml) && /appearance: \|/.test(genYaml), '');
+  ok('基础版保留成人字段（不刻意回避）',
+    /erotic_abilities/.test(basicYaml) && /私处细节描写/.test(basicYaml), basicYaml);
   ok('成人版人物条目含成人字段', /erotic_abilities/.test(adultYaml) && /私处细节描写/.test(adultYaml), adultYaml);
   ok('成人版字段内容正确', /敏感点在后颈/.test(adultYaml) && /乳房：适中/.test(adultYaml), '');
 
-  // 回退路径（没有 summary）也必须遵守普通版
-  const fallback = await IC.buildCardFromExtraction({ profiles, title: 't', summary: null, contentMode: 'general' });
-  ok('回退路径（无总结）普通版也无成人字段',
+  // 回退路径（没有 summary）也必须遵守限制版
+  const fallback = await IC.buildCardFromExtraction({ profiles, title: 't', summary: null, contentMode: 'restricted' });
+  ok('回退路径（无总结）限制版也无成人字段',
     !/erotic_abilities|私处细节描写/.test(fallback.characters[0].content_yaml), '');
 
-  // 默认（不传 contentMode）= 普通版
+  // 默认（不传 contentMode）= 限制版
   const dflt = await IC.buildCardFromExtraction({ profiles, title: 't', summary: mkSummary() });
-  ok('不传版本时按普通版处理（安全默认）', !/erotic_abilities/.test(dflt.characters[0].content_yaml), '');
+  ok('不传版本时按限制版处理（安全默认）', !/erotic_abilities/.test(dflt.characters[0].content_yaml), '');
 }
 
 // ============================================================
-console.log('\n【5】图片路径的总结：普通版会清空成人字段');
+console.log('\n【5】图片路径的总结：限制版清空成人字段，基础/成人版保留');
 {
   const mkLLM = (payload) => ({
     async chatJSON() { return payload; },
@@ -186,12 +213,15 @@ console.log('\n【5】图片路径的总结：普通版会清空成人字段');
   const payload = {
     characters: [{ name: '甲', appearance: '黑发', erotic_abilities: '敏感点', 私处细节描写: '乳房：大' }],
   };
-  const gen = await IS.extractCardSummary({ llm: mkLLM(payload), profiles: [{ name: '甲', appearance: '黑发' }], contentMode: 'general' });
+  const gen = await IS.extractCardSummary({ llm: mkLLM(payload), profiles: [{ name: '甲', appearance: '黑发' }], contentMode: 'restricted' });
+  const basic = await IS.extractCardSummary({ llm: mkLLM(payload), profiles: [{ name: '甲', appearance: '黑发' }], contentMode: 'basic' });
   const adult = await IS.extractCardSummary({ llm: mkLLM(payload), profiles: [{ name: '甲', appearance: '黑发' }], contentMode: 'adult' });
-  ok('普通版：成人字段被清空', !gen.characters[0].eroticAbilities && !gen.characters[0].privateDetails,
+  ok('限制版：成人字段被清空', !gen.characters[0].eroticAbilities && !gen.characters[0].privateDetails,
     JSON.stringify({ e: gen.characters[0].eroticAbilities, p: gen.characters[0].privateDetails }));
+  ok('基础版：成人字段保留（不刻意回避）', basic.characters[0].eroticAbilities === '敏感点',
+    JSON.stringify(basic.characters[0].eroticAbilities));
   ok('成人版：成人字段保留', adult.characters[0].eroticAbilities === '敏感点', JSON.stringify(adult.characters[0].eroticAbilities));
-  ok('summary 记录版本', gen.contentMode === 'general' && adult.contentMode === 'adult', '');
+  ok('summary 记录版本', gen.contentMode === 'restricted' && basic.contentMode === 'basic' && adult.contentMode === 'adult', '');
 }
 
 // ============================================================
@@ -210,9 +240,9 @@ console.log('\n【6】接线：小说 / 图片 / 插件 / CLI / 两个页面');
   ok('pipeline 人物 prompt 带版本规则', /withContentRules\(/.test(pipe) && /contentMode, 'character'/.test(pipe), '');
   ok('pipeline 人物 prompt 传入完整版标记（联动成人加码规则）',
     /contentMode, 'character',\s*\{ full: isFull\(detailLevel\) \}/.test(pipe), '');
-  ok('pipeline 落盘前删成人字段（普通版）', /applyContentModeToCharItem/.test(pipe), '');
+  ok('pipeline 落盘前删成人字段（限制版）', /applyContentModeToCharItem/.test(pipe), '');
   ok('pipeline meta 记录版本', /contentMode,/.test(pipe), '');
-  ok('pipeline 有默认普通版兜底', /normalizeContentMode\(config\.contentMode\)/.test(pipe), '');
+  ok('pipeline 有默认限制版兜底', /normalizeContentMode\(config\.contentMode\)/.test(pipe), '');
 
   ok('server 小说接口传版本', /contentMode: normalizeContentMode\(req\.body\?\.contentMode/.test(srv), '');
   ok('server 图片接口传版本给总结', /contentMode,/.test(srv), '');
@@ -221,23 +251,26 @@ console.log('\n【6】接线：小说 / 图片 / 插件 / CLI / 两个页面');
    * 这种"紧邻下一行"的断言就会假失败（已踩）。
    * 改成认注释标签 + 变量，位置无关。
    */
-  ok('server 图片 meta 记录版本', /角色卡版本（general \/ adult）\n\s*contentMode,/.test(srv), '');
+  ok('server 图片 meta 记录版本', /内容版本（restricted \/ basic \/ adult）\n\s*contentMode,/.test(srv), '');
   ok('server 图片装配传版本', /\/\/ 格式：普通卡会摘掉美化与变量\n\s*cardFormat,/.test(srv), '');
 
-  ok('插件任务层支持版本', /contentMode = 'general'/.test(plug), '');
+  ok('插件任务层支持版本', /contentMode = 'restricted'/.test(plug), '');
   ok('插件路由读取 fields.contentMode', /contentMode: String\(fields\.contentMode/.test(plugIdx), '');
-  ok('插件面板有版本下拉', /contentMode/.test(plugClient) && /成人版/.test(plugClient), '');
-  ok('插件面板默认普通版', /useState\('general'\)/.test(plugClient), '');
+  ok('插件面板有版本下拉（三档都在）',
+    /contentMode/.test(plugClient) && /限制版/.test(plugClient) && /基础版/.test(plugClient) && /成人版/.test(plugClient), '');
+  ok('插件面板默认限制版', /useState\('restricted'\)/.test(plugClient), '');
 
-  ok('CLI 支持 --adult', /args\.adult/.test(cli), '');
-  ok('CLI 默认普通版', /args\.adult \? 'adult' : 'general'/.test(cli), '');
+  ok('CLI 支持 --content-mode / --adult', /content-mode/.test(cli) && /args\.adult/.test(cli), '');
+  ok('CLI 默认限制版', /args\.adult \? 'adult' : 'restricted'/.test(cli), '');
   ok('CLI 把版本传给总结/精修/装配',
     (cli.match(/contentMode/g) || []).length >= 4, String((cli.match(/contentMode/g) || []).length));
 
   ok('生成页有版本下拉', /name: 'contentMode'/.test(genPage), '');
-  ok('生成页默认 general', /value: 'general', selected: true/.test(genPage), '');
+  ok('生成页三档都在', /value: 'restricted'/.test(genPage) && /value: 'basic'/.test(genPage) && /value: 'adult'/.test(genPage), '');
+  ok('生成页默认限制版', /value: 'restricted', selected: true/.test(genPage), '');
   ok('生成页把版本发给后端', /fd\.append\('contentMode'/.test(genPage), '');
   ok('图片页有版本下拉', /image-card-content-mode/.test(imgPage), '');
+  ok('图片页三档都在', /value: 'restricted'/.test(imgPage) && /value: 'basic'/.test(imgPage) && /value: 'adult'/.test(imgPage), '');
   ok('图片页把版本发给后端', /fd\.append\('contentMode'/.test(imgPage), '');
 
   ok('步骤模板含两个成人字段（小说路径）',
@@ -263,19 +296,19 @@ console.log('\n【7】真跑 pipeline：普通版不产成人字段、成人版�
       else if (/时间线锚点/.test(sys)) out = { origin: { event: '开始' } };
       else if (/阶段划分器/.test(sys)) out = { phases: [] };
       else if (/世界观抽取器/.test(sys)) out = { worldbook: [], items: [] };
-      else if (/人物名单抽取器/.test(sys)) out = { characters: [{ name: '甲' }] };
+      else if (/人物名单抽取器/.test(sys)) out = { characters: [{ name: '张三' }] };
       else if (/"profiles"\s*:/.test(sys)) {
-        // 批量档案：**两档都故意返回成人字段**，用来验证普通版是代码删掉的
+        // 批量档案：**三档都故意返回成人字段**，用来验证限制版是代码删掉的
         out = {
           profiles: [{
-            name: '甲',
-            content_yaml: 'name: 甲\nappearance: |\n  黑发\nerotic_abilities: |\n  敏感点\n私处细节描写: |\n  乳房：大\n',
+            name: '张三',
+            content_yaml: 'name: 张三\nappearance: |\n  黑发\nerotic_abilities: |\n  敏感点\n私处细节描写: |\n  乳房：大\n',
           }],
         };
       } else if (/人物档案抽取器/.test(sys)) {
         out = {
-          name: '甲',
-          content_yaml: 'name: 甲\nappearance: |\n  黑发\nerotic_abilities: |\n  敏感点\n私处细节描写: |\n  乳房：大\n',
+          name: '张三',
+          content_yaml: 'name: 张三\nappearance: |\n  黑发\nerotic_abilities: |\n  敏感点\n私处细节描写: |\n  乳房：大\n',
         };
       } else if (/事件条目撰写/.test(sys)) out = { events: [], synopsis: '概要' };
       else if (/热门作品/.test(sys)) out = { popular: false };
@@ -303,13 +336,25 @@ console.log('\n【7】真跑 pipeline：普通版不产成人字段、成人版�
     }
   };
 
-  let gen = null, adult = null, err = null;
-  try { gen = await runOnce('general'); adult = await runOnce('adult'); } catch (e) { err = e; }
-  ok('普通版能跑通', !err && !!gen, err ? err.message : '');
-  ok('成人版能跑通', !err && !!adult, err ? err.message : '');
-  ok('普通版 meta.contentMode = general', gen?.meta?.contentMode === 'general', String(gen?.meta?.contentMode));
+  let restricted = null, basic = null, adult = null, err = null;
+  try {
+    restricted = await runOnce('restricted');
+    basic = await runOnce('basic');
+    adult = await runOnce('adult');
+  } catch (e) { err = e; }
+  const charYamlOf = (run) => {
+    const entries = run?.card?.data?.character_book?.entries || [];
+    const e = entries.find(x => /\[character/.test(x.comment || ''));
+    return String(e?.content || '');
+  };
+  ok('三档都能跑通', !err && !!restricted && !!basic && !!adult, err ? err.message : '');
+  ok('限制版 meta.contentMode = restricted', restricted?.meta?.contentMode === 'restricted', String(restricted?.meta?.contentMode));
+  ok('基础版 meta.contentMode = basic', basic?.meta?.contentMode === 'basic', String(basic?.meta?.contentMode));
   ok('成人版 meta.contentMode = adult', adult?.meta?.contentMode === 'adult', String(adult?.meta?.contentMode));
-  ok('两档都产出了角色卡文件', !!gen?.card && !!adult?.card, '');
+  ok('三档都产出了角色卡文件', !!restricted?.card && !!basic?.card && !!adult?.card, '');
+  ok('**限制版**卡里没有成人字段', !/erotic_abilities|私处细节描写/.test(charYamlOf(restricted)), charYamlOf(restricted).slice(0, 80));
+  ok('**基础版**卡里保留成人字段（不刻意回避）', /erotic_abilities/.test(charYamlOf(basic)), charYamlOf(basic).slice(0, 80));
+  ok('**成人版**卡里保留成人字段', /erotic_abilities/.test(charYamlOf(adult)), charYamlOf(adult).slice(0, 80));
 }
 
 // ============================================================
@@ -335,11 +380,14 @@ console.log('\n【8】装配关口：普通版进世界书前就被删掉');
     .filter(e => /\[character/.test(String(e.comment || '')))
     .map(e => String(e.content || '')).join('\n');
 
-  const genText = charTextOf(build('general'));
+  const restrictedText = charTextOf(build('restricted'));
+  const basicText = charTextOf(build('basic'));
   const adultText = charTextOf(build('adult'));
-  ok('世界书里真的有人物条目', genText.length > 0 && adultText.length > 0, `${genText.length}/${adultText.length}`);
-  ok('**普通版世界书条目里没有成人字段**', !/erotic_abilities|私处细节描写/.test(genText), genText.slice(0, 80));
-  ok('普通版仍保留正常内容', /appearance/.test(genText) && /黑发/.test(genText), '');
+  ok('世界书里真的有人物条目', restrictedText.length > 0 && adultText.length > 0,
+    `${restrictedText.length}/${adultText.length}`);
+  ok('**限制版世界书条目里没有成人字段**', !/erotic_abilities|私处细节描写/.test(restrictedText), restrictedText.slice(0, 80));
+  ok('限制版仍保留正常内容', /appearance/.test(restrictedText) && /黑发/.test(restrictedText), '');
+  ok('基础版世界书条目保留成人字段', /erotic_abilities/.test(basicText) && /私处细节描写/.test(basicText), basicText.slice(0, 80));
   ok('成人版世界书条目保留成人字段',
     /erotic_abilities/.test(adultText) && /私处细节描写/.test(adultText), adultText.slice(0, 80));
 }

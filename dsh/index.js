@@ -244,7 +244,7 @@ export function apply(ctx) {
         // 生成档位：basic（默认）/ full（更细、更耗 token）
         detailLevel: String(fields.detailLevel || 'basic'),
         // 角色卡版本：general（默认，不含成人内容）/ adult
-        contentMode: String(fields.contentMode || 'general'),
+        contentMode: String(fields.contentMode || 'restricted'),
         // 角色卡格式：enhanced（默认，含美化与变量）/ plain（普通卡，都无）
         cardFormat: String(fields.cardFormat || 'enhanced'),
         preset: null,
