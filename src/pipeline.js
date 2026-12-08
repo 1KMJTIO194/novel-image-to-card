@@ -1309,6 +1309,20 @@ export async function runPipeline(config, send) {
       interventions: e.interventions || [],
     }));
     const byName = new Map();
+    /**
+     * 事件条目步骤的返回形态归一化。
+     *
+     * 模型可能返回：
+     *   · 数组 → 直接用
+     *   · `{events:[...]}` / `{事件:[...]}` → 取内层
+     *   · `{type:'json_object', events:[...]}` → 取内层（**真实踩坑**：
+     *     只调 asArray 会把整个包裹对象当成一个条目 → 缺事件名 → 12 个事件全丢）
+     */
+    const pickEventItems = (raw) => {
+      const named = pickArrayByKeys(raw, ['events', '事件', 'items', 'event']);
+      if (named.length) return named;
+      return asArray(raw);
+    };
     /** 把模型返回的事件条目收进 byName（两个分支共用） */
     const absorbItems = (rawItems) => {
       for (const it of rawItems) {
@@ -1339,7 +1353,7 @@ export async function runPipeline(config, send) {
               + `\n\n原文节选（${seg.label}）：\n${seg.text}`,
               'step5',
             );
-            absorbItems(asArray(raw));
+            absorbItems(pickEventItems(raw));
             log('Step 5.5', `  ${seg.label}：${seg.events.length} 个事件`);
           } catch (e) {
             log('WARN', `事件条目撰写失败（${seg.label}）：${e.message}`);
@@ -1354,7 +1368,7 @@ export async function runPipeline(config, send) {
               `事件清单：\n${JSON.stringify(payloadOf(grouped.unmatched), null, 2)}\n\n原文节选：\n${excerpt}`,
               'step5',
             );
-            absorbItems(asArray(raw));
+            absorbItems(pickEventItems(raw));
             log('Step 5.5', `  兜底批次：${grouped.unmatched.length} 个事件`);
           } catch (e) {
             log('WARN', `兜底事件条目撰写失败：${e.message}`);
@@ -1399,7 +1413,7 @@ export async function runPipeline(config, send) {
           'step5',
         );
         // 不合并时 raw 是数组；合并时是 {events, synopsis}
-        const rawItems = merged ? pickArrayByKeys(raw, ['events', '事件', 'items']) : asArray(raw);
+        const rawItems = merged ? pickArrayByKeys(raw, ['events', '事件', 'items']) : pickEventItems(raw);
         if (merged) {
           synopsis = String(pickField(raw, ['synopsis', '简介', '剧情简介', 'synopsisText']) || '').trim();
           if (synopsis && synopsis.length < 100) {
@@ -3538,17 +3552,27 @@ function validate(worldbook, preset, limits = DEFAULT_LIMITS, keyLimits = null) 
   const KL = keyLimits || KEY_ENTRY_LIMITS;
   const keyEntries = worldbook.entries.filter(e => !e.constant && e.enabled);
   let peakTokens = 0;
+  /** 按条目类型汇总，告警时指出主要来源（人物档案通常是最大项） */
+  const byType = {};
   for (const e of keyEntries) {
     const t = estimateTokens(e.content || '');
     peakTokens += t;
+    const m = /^\[([a-z_]+)/.exec(String(e.comment || ''));
+    const type = m ? m[1] : '其他';
+    byType[type] = (byType[type] || 0) + t;
     if (t > KL.single) {
       warnings.push(`条目「${e.comment}」${t} token 超过单条上限 ${KL.single}（内容可能过长）`);
     }
   }
   // 峰值用"合计"近似最坏情况：用户可能一轮里触发全部 key 条目
   if (peakTokens > KL.peak) {
-    warnings.push(`key 触发条目合计 ${peakTokens} token 超过单轮峰值上限 ${KL.peak}`
-      + `（${keyEntries.length} 条；同场触发多条时可能挤压上下文）`);
+    const topTypes = Object.entries(byType)
+      .sort((a, b) => b[1] - a[1]).slice(0, 3)
+      .map(([type, t]) => `${type} ${t}`).join(' / ');
+    warnings.push(`key 触发条目合计 ${peakTokens} token 超过单轮参考上限 ${KL.peak}`
+      + `（${keyEntries.length} 条全部同时触发的最坏情况；主要来自 ${topTypes}）。`
+      + '实际单轮通常只触发少数条目，但角色多 / 档案长时仍可能挤占上下文 —— '
+      + '可减少人物数量、改用基础版，或缩短人物档案');
   }
 
   if (!preset.b1_variables.includes('world:')) warnings.push('B1 缺少 world');

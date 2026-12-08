@@ -212,7 +212,8 @@ function introSentence(text, maxChars) {
  *      → 这时才用句子边界收口 / 跳过书名行。
  */
 function titleOf(part, i) {
-  const firstLine = stripCR(String(part || '').split('\n', 1)[0]).trim();
+  // 页面标记（`【2/2】`）是排版噪声，先剥掉再判断标题
+  const firstLine = cleanChapterTitle(stripCR(String(part || '').split('\n', 1)[0]).trim());
   /**
    * ① 首行本身就是章节标记（`☆、002` / `第1章 标题1`）→ **整行当标题**。
    *
@@ -225,9 +226,9 @@ function titleOf(part, i) {
     return firstLine;
   }
   // 首行是书名行或超长正文 → 跳过它，在句读处收口
-  const head = introSentence(part, 60);
+  const head = cleanChapterTitle(introSentence(part, 60));
   if (head) return head;
-  return String(part || '').trim().slice(0, 40) || `第${i + 1}章`;
+  return cleanChapterTitle(String(part || '').trim().slice(0, 40)) || `第${i + 1}章`;
 }
 
 /**
@@ -319,8 +320,12 @@ function splitLongPart(part, title, maxLen, partNo = 1) {
        * ⚠️ 用 `introSentence` 而不是 `firstSentence`：续块开头是本章前言
        * （往往就是 `☆、001` 这类章节标记行），`firstSentence` 会在顿号处把它切成 `☆、`。
        * `introSentence` 会跳过书名行、并对章节标记行整行返回。
+       *
+       * ⚠️ 位置标记用「（续 i/n）」而不是 `【i/n】`：后者与**分页转录文本的页眉**
+       * （`【2/2】第一回）`）同形，模型会把页眉数字当章节名（实测事件章节出现
+       * `2/2` / `2`，归段与定向节选标签全被污染）。
        */
-      : `【${i + 1}/${out.length}】${introSentence(o.text, 34) || title}`;
+      : `（续 ${i + 1}/${out.length}）${cleanChapterTitle(introSentence(o.text, 34)) || title}`;
     return { text: o.text, title: t, part: partNo, partCount: total };
   });
 }
@@ -359,6 +364,29 @@ const CHAPTER_LINE_RE = new RegExp(
 
 /** 剥掉行尾的 `\r`（CRLF 文件按 `\n` 切分后会残留） */
 const stripCR = (s) => String(s).replace(/\r+$/, '');
+
+/**
+ * 页面标记前缀：图片 / 截图转录文本常见 `【2/2】`、`[2/2]`、`（2/2）`。
+ *
+ * 真实踩坑：一本 12K 字的书是分页转录的，每页开头都是 `【1/2】第一回）` 这类
+ * 页眉。原来的标题直接取首行，于是章节标题变成 `【2/2】第一回）`，
+ * 模型也跟着把章节名写成 `2/2`（事件 chapters 里出现 `2/2` / `2`），
+ * 事件归段与定向节选的标签全被污染。
+ *
+ * 这类标记是**排版噪声**，不是章节名 —— 取标题时剥掉。
+ */
+const PAGE_MARK_RE = /^\s*(?:【\s*\d{1,3}\s*\/\s*\d{1,3}\s*】|\[\s*\d{1,3}\s*\/\s*\d{1,3}\s*\]|[（(]\s*\d{1,3}\s*\/\s*\d{1,3}\s*[)）])\s*/;
+
+/** 清掉标题里的页面标记（可能嵌套多层，如 `【2/2】【2/2】第一回`） */
+export function cleanChapterTitle(s) {
+  let t = String(s || '').trim();
+  for (let i = 0; i < 3; i++) {
+    const next = t.replace(PAGE_MARK_RE, '').trim();
+    if (next === t) break;
+    t = next;
+  }
+  return t;
+}
 
 /** 章节标记行必然很短；超过这个长度的一律不当作标记行 */
 const MARKER_LINE_MAX = 80;
@@ -550,9 +578,42 @@ export function asArray(raw) {
   if (raw === null || raw === undefined) return [];
 
   if (typeof raw === 'object') {
-    // ① 先判断"这个对象本身是不是一个条目" —— 必须优先，否则会被下面的
-    //    "第一个数组值" 规则误伤（实测：{name,content,keys} 被当成容器，
-    //    content 是字符串、name 也是字符串，结果返回了 ["云京"]）
+    /**
+     * ⚠️ 顺序很重要：**先认容器，再认单条目**。
+     *
+     * 真实踩坑：模型经常返回 `{"type":"json_object","events":[...]}`。
+     * 这条对象里 `type` 是字符串，被旧的"单条目判据"（SELF_KEYS 含 type）
+     * 当成了**一个条目**，于是 asArray 返回 `[包裹对象]` →
+     * 事件条目撰写把它当成"缺少事件名"逐条跳过，15 个事件只写出 3 条正文。
+     *
+     * 所以：对象里没有身份字段（name/content/title…）时，容器键优先；
+     * 有身份字段（真正的单条目）时才按单条目返回。
+     */
+    const IDENTITY_KEYS = [
+      'name', 'title', 'content', 'content_yaml', 'text', 'raw',
+      '内容', '名称', '事件名', '正文', '描述',
+    ];
+    const hasIdentity = IDENTITY_KEYS.some(k => k in raw
+      && typeof raw[k] === 'string' && String(raw[k]).trim());
+
+    // 容器键：模型把数组包在对象里（{"events":[...]} / {"世界观":[...]}）
+    const KEYS = [
+      'items', 'list', 'data', 'result', 'results', 'array',
+      'events', 'event', 'mentions', 'phases', 'deltas', 'worldbook',
+      'world', 'characters', 'character', 'roster', 'entries',
+      '事件', '时间提及', '阶段', '增量', '世界观', '人物', '名单', '条目',
+    ];
+    if (!hasIdentity) {
+      for (const k of KEYS) {
+        if (Array.isArray(raw[k])) return raw[k];
+      }
+      // 自创键名：对象里第一个数组值
+      for (const v of Object.values(raw)) {
+        if (Array.isArray(v)) return v;
+      }
+    }
+
+    // 单条目对象 → 包成单元素数组
     const SELF_KEYS = [
       'name', 'raw', 'type', 'category', 'event', 'text', 'content',
       '内容', '名称', '事件名', '分类', '正文', 'title',
@@ -561,17 +622,10 @@ export function asArray(raw) {
       && (typeof raw[k] === 'string' || typeof raw[k] === 'number'));
     if (looksLikeSelf) return [raw];
 
-    // ② 容器键：模型把数组包在对象里（{"events":[...]} / {"世界观":[...]}）
-    const KEYS = [
-      'items', 'list', 'data', 'result', 'results', 'array',
-      'events', 'event', 'mentions', 'phases', 'deltas', 'worldbook',
-      'world', 'characters', 'character', 'roster', 'entries',
-      '事件', '时间提及', '阶段', '增量', '世界观', '人物', '名单', '条目',
-    ];
+    // 有身份字段但没被识别（极端）→ 再试容器，最后退回第一个数组值
     for (const k of KEYS) {
       if (Array.isArray(raw[k])) return raw[k];
     }
-    // ③ 退一步：对象里第一个数组值（模型自创键名时兜底）
     for (const v of Object.values(raw)) {
       if (Array.isArray(v)) return v;
     }

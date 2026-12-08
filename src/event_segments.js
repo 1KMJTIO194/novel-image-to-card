@@ -1,3 +1,5 @@
+import { cleanChapterTitle } from './utils.js';
+
 /**
  * 把事件按「剧情段落」（批次）分组 —— 用于**按段撰写事件条目正文**。
  *
@@ -17,23 +19,29 @@
  *     最后用全文章节摘要兜底，**不丢事件**。
  */
 
-/** 归一化章节标题：去空白、全角括号统一 */
+/**
+ * 归一化章节标题：去页面标记、去空白、全角括号统一、去行尾标点。
+ *
+ * 为什么去行尾标点：真实文本里章节名常写成 `第一回）`（分页转录的行尾括号），
+ * 而模型回的事件章节是 `第一回` —— 不去掉就同名不匹配，事件被误判成"归不了段"。
+ */
 function normTitle(s) {
-  return String(s || '')
+  return cleanChapterTitle(s)
     .replace(/\s+/g, '')
     .replace(/[（]/g, '(')
     .replace(/[）]/g, ')')
+    .replace(/[)。，、,.;；:：!！?？]+$/g, '')
     .toLowerCase();
 }
 
-/** 从章节名里取数字（"第3章" → 3；"第三章" 中文数字也尽力映射） */
+/** 从章节名里取数字（"第3章" → 3；"第三章"/"第一回" 中文数字也尽力映射） */
 const CN_DIGITS = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
 function chapterNumber(s) {
-  const t = String(s || '');
+  const t = cleanChapterTitle(s);
   const m = /(\d+)/.exec(t);
   if (m) return Number(m[1]);
-  // 简单中文数字：第三章 / 第十二章（只处理 1-99 的常见写法）
-  const cn = /第([一二三四五六七八九十]{1,2})章/.exec(t);
+  // 简单中文数字：第三章 / 第十二回 / 第一节（只处理 1-99 的常见写法）
+  const cn = /第([一二三四五六七八九十]{1,2})[章回节卷]/.exec(t);
   if (cn) {
     const w = cn[1];
     if (w.length === 1) return CN_DIGITS[w] || null;

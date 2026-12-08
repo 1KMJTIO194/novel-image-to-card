@@ -95,7 +95,7 @@ console.log('\n【3】兜底原文：按章节取，而不是永远前 4 章');
 
 // ============================================================
 /** 假 LLM 跑一次流水线，记录每次调用的 system / user */
-async function runOnce({ detailLevel, eventEntriesPerBatch, chapters = 12, batchChapters = 3 }) {
+async function runOnce({ detailLevel, eventEntriesPerBatch, chapters = 12, batchChapters = 3, wrapEvent = false }) {
   const chapterTitles = Array.from({ length: chapters }, (_, i) => `第${i + 1}章 剧情段${i + 1}`);
   const chapterTexts = chapterTitles.map((t, i) => `【唯一标记CH${i + 1}】` + '剧情推进，人物行动。'.repeat(40));
 
@@ -123,11 +123,17 @@ async function runOnce({ detailLevel, eventEntriesPerBatch, chapters = 12, batch
       };
     } else if (kind === 'event') {
       const names = [...user.matchAll(/"name":\s*"([^"]+)"/g)].map(m => m[1]);
-      out = names.map(n => ({
+      const items = names.map(n => ({
         name: n,
         keys: [n],
         content_yaml: `name: ${n}\n起因: |\n  ${'起因描述。'.repeat(20)}\n经过: |\n  ${'经过描述。'.repeat(20)}`,
       }));
+      /**
+       * 真实模型经常返回 `{"type":"json_object","events":[...]}`。
+       * 旧实现用 asArray 会把包裹对象当成一个条目（缺事件名 → 全丢），
+       * 这里用开关复现这个形态，钉住"不能丢事件"。
+       */
+      out = wrapEvent ? { type: 'json_object', events: items } : items;
     } else if (kind === 'synopsis') {
       out = { synopsis: '整部作品的剧情梗概。'.repeat(20) };
     } else if (/时间线锚点/.test(sys)) out = { origin: { event: '开场' } };
@@ -230,6 +236,62 @@ console.log('\n【7】prompt 接线');
   ok('简介 prompt 要求只写已发生的事', /不要推测未揭示的真相/.test(S.STEP_5_SYNOPSIS), '');
   ok('简介 prompt 要求按时间顺序', /时间顺序/.test(S.STEP_5_SYNOPSIS), '');
   ok('简介 prompt 要求输出 {synopsis}', /"synopsis"/.test(S.STEP_5_SYNOPSIS), '');
+}
+
+// ============================================================
+console.log('\n【8】模型把数组包在对象里（{type, events:[...]}）时不能丢事件');
+{
+  /**
+   * 真实事故：模型返回 `{"type":"json_object","events":[...]}`，
+   * 旧实现 asArray 把它当成**一个条目**（type 是字符串，命中"单条目"判据），
+   * 于是 12 个事件全被跳过，最终只有兜底批次的 3 条写出了正文。
+   */
+  const { calls, card } = await runOnce({ detailLevel: 'full', wrapEvent: true });
+  const evEntries = (card?.data?.character_book?.entries || []).filter(e => /\[event\]/.test(e.comment || ''));
+  ok('12 个事件条目一个不少（包裹形态不再丢事件）', evEntries.length === 12, String(evEntries.length));
+  ok('条目正文是完整模板（不是回退的简洁格式）',
+    evEntries.every(e => /经过/.test(e.content)), '');
+  ok('每段一次调用、共 4 段', calls.filter(c => c.kind === 'event').length === 4,
+    String(calls.filter(c => c.kind === 'event').length));
+}
+
+// ============================================================
+console.log('\n【9】asArray 对包裹形态的判定顺序');
+{
+  const { asArray } = await import(pathToFileURL(path.join(ROOT, 'src/utils.js')).href);
+  const EV = { name: '开篇入城', content_yaml: '起因: x' };
+  ok('裸数组原样返回', JSON.stringify(asArray([EV])) === JSON.stringify([EV]), '');
+  ok('{type, events} → 取内层数组（真实踩坑形态）',
+    JSON.stringify(asArray({ type: 'json_object', events: [EV] })) === JSON.stringify([EV]),
+    JSON.stringify(asArray({ type: 'json_object', events: [EV] })));
+  ok('{事件:[...]} → 取内层数组', JSON.stringify(asArray({ 事件: [EV] })) === JSON.stringify([EV]), '');
+  ok('真正的单条目对象 → 包成数组（identity 优先）',
+    JSON.stringify(asArray(EV)) === JSON.stringify([EV]), JSON.stringify(asArray(EV)));
+  ok('{name, content, keys} 单条目不被容器键误伤',
+    JSON.stringify(asArray({ name: '云京', content: '都城', keys: ['云京'] }))
+      === JSON.stringify([{ name: '云京', content: '都城', keys: ['云京'] }]), '');
+}
+
+// ============================================================
+console.log('\n【10】页面标记（【1/2】）不再污染章节标题');
+{
+  const { chunkText, listChapters } = await import(pathToFileURL(path.join(ROOT, 'src/utils.js')).href);
+  const body = (n) => '正文内容，人物行动。'.repeat(Math.ceil(1200 / 9)).slice(0, 1200);
+  // 模拟真实分页转录：每页首行是 【页码/总数】+ 章节名
+  const novel = [
+    '凭栏顾念长相忆，', `【1/2】凭栏顾念长相忆，`, body(1), `【2/2】凭栏顾念长相忆，`, body(2),
+    '第一回）', `【1/2】第一回）`, body(3), `【2/2】第一回）`, body(4),
+    '第二回）', `【1/2】第二回）`, body(5), `【2/2】第二回）`, body(6),
+  ].join('\n');
+  const chapters = listChapters(novel, { maxLen: 3000 });
+  ok('切出了多章（分页文本可切）', chapters.length >= 2, String(chapters.length));
+  const badTitles = chapters.filter(c => /【\s*\d+\s*\/\s*\d+\s*】/.test(c.title));
+  ok('章节标题里不再带页面标记', badTitles.length === 0, JSON.stringify(badTitles.map(c => c.title)));
+  ok('章节标题仍保留真实标题（第一回/第二回 至少出现一个）',
+    chapters.some(c => /第一回|第二回/.test(c.title)), JSON.stringify(chapters.map(c => c.title)));
+  const plain = chunkText(novel, { maxLen: 3000 });
+  ok('chunkText 的标题同样干净', plain.every(c => !/【\s*\d+\s*\/\s*\d+\s*】/.test(c.title)),
+    JSON.stringify(plain.map(c => c.title)));
 }
 
 console.log(`\n${'='.repeat(46)}`);
