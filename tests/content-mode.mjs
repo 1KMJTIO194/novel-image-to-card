@@ -125,11 +125,12 @@ console.log('\n【3】prompt 规则：限制版禁止、基础版如实写、成
   ok('成人版禁止凭空编造', /不要凭空编造/.test(adult), '');
   ok('成人版要求写具体', /写具体/.test(adult), '');
 
-  // 年龄底线：三档都有
-  ok('三档都有年龄底线', /成年人/.test(restricted) && /成年人/.test(basic) && /成年人/.test(adult), '');
+  // 年龄底线：三档都有（收紧成"只拦明确未成年 + 不许模糊年龄"）
+  ok('三档都有年龄底线', /年龄底线/.test(restricted) && /年龄底线/.test(basic) && /年龄底线/.test(adult), '');
+  ok('年龄底线只拦「明确未满 18」', /明确写出/.test(adult) && /未满 18 岁/.test(adult), '');
   ok('年龄底线说明未成年不写成人内容', /未成年/.test(adult) && /不适用/.test(adult), '');
   ok('kind=none 只加年龄底线', !/不要写任何性描写/.test(C.withContentRules('P', 'restricted', 'none'))
-    && /成年人/.test(C.withContentRules('P', 'restricted', 'none')), '');
+    && /年龄底线/.test(C.withContentRules('P', 'restricted', 'none')), '');
 }
 
 // ============================================================
@@ -157,7 +158,7 @@ console.log('\n【3b】成人版 + 完整版：性描写要写细（两档不再
     /与谁、做了什么、角色当时反应/.test(adultFull), '');
   ok('新规则保留“没依据写未提及、不编造”', /不要编造/.test(adultFull), '');
   ok('成人+完整版仍以年龄底线结尾',
-    adultFull.trimEnd().endsWith('成人字段一律写「不适用」。'), '');
+    adultFull.trimEnd().endsWith('（成人字段「未提及」），不要编造。'), '');
 
   /**
    * 回归说明：完整版自身的规则**不覆盖**两个成人字段 ——
@@ -165,6 +166,50 @@ console.log('\n【3b】成人版 + 完整版：性描写要写细（两档不再
    */
   ok('完整版人物规则本身不管成人字段（所以需要联动规则）',
     !/erotic_abilities|私处细节/.test(D.FULL_CHARACTER_RULE), '');
+}
+
+// ============================================================
+console.log('\n【3c】年龄判定收紧：只拦明确未成年，且不许模糊真实年龄');
+{
+  ok('parseAgeValue：数字+岁', C.parseAgeValue('16岁') === 16 && C.parseAgeValue('20 岁') === 20, '');
+  ok('parseAgeValue：带补充说明也能取数', C.parseAgeValue('16岁（原文明确）') === 16, '');
+  ok('parseAgeValue：中文数字', C.parseAgeValue('十六岁') === 16 && C.parseAgeValue('二十岁') === 20,
+    `${C.parseAgeValue('十六岁')}/${C.parseAgeValue('二十岁')}`);
+  ok('parseAgeValue：未提及/未知/不适用 → null',
+    C.parseAgeValue('未提及') === null && C.parseAgeValue('年龄未知') === null
+    && C.parseAgeValue('不适用') === null && C.parseAgeValue('') === null, '');
+  ok('parseAgeValue：带「未知」的模糊年龄不当未成年',
+    C.parseAgeValue('外表约三十岁，实际年龄未知') === null, String(C.parseAgeValue('外表约三十岁，实际年龄未知')));
+
+  const minorYaml = 'name: 甲\nage: 十六岁\nappearance: |\n  少女\nerotic_abilities: |\n  x\n私处细节描写: |\n  y\n';
+  const adultYaml = 'name: 甲\nage: 二十岁\nappearance: |\n  少女\nerotic_abilities: |\n  x\n私处细节描写: |\n  y\n';
+  ok('isExplicitMinorText：明确 16 岁 → true', C.isExplicitMinorText(minorYaml) === true, '');
+  ok('isExplicitMinorText：明确 20 岁 → false', C.isExplicitMinorText(adultYaml) === false, '');
+  ok('isExplicitMinorText：没写年龄 → false（不误伤）',
+    C.isExplicitMinorText('name: 甲\nappearance: |\n  少女\n') === false, '');
+  ok('isExplicitMinorText：「看起来年轻」不算未成年',
+    C.isExplicitMinorText('name: 甲\nappearance: |\n  童颜，看起来十六岁\n') === false, '');
+
+  // 代码兜底：即使模型没遵守 prompt，明确 <18 也删成人字段
+  const adultModeMinor = C.applyContentModeToCharItem({ content_yaml: minorYaml }, 'adult');
+  const basicModeMinor = C.applyContentModeToCharItem({ content_yaml: minorYaml }, 'basic');
+  const adultModeAdult = C.applyContentModeToCharItem({ content_yaml: adultYaml }, 'adult');
+  ok('成人版 + 明确未成年 → 代码删成人字段',
+    !/erotic_abilities|私处细节描写/.test(adultModeMinor.content_yaml), '');
+  ok('基础版 + 明确未成年 → 代码删成人字段',
+    !/erotic_abilities|私处细节描写/.test(basicModeMinor.content_yaml), '');
+  ok('成人版 + 明确成年 → 保留（不误伤）',
+    /erotic_abilities/.test(adultModeAdult.content_yaml), '');
+
+  // 规则措辞：明确成年要正常写、age 不许改
+  ok('规则要求明确成年正常写、不因「少女/童颜/年轻」回避',
+    /明确成年/.test(C.ADULT_BASELINE_RULE) && /少女/.test(C.ADULT_BASELINE_RULE)
+    && /童颜/.test(C.ADULT_BASELINE_RULE), '');
+  ok('规则禁止改写/模糊 age',
+    /禁止/.test(C.ADULT_BASELINE_RULE) && /改写年龄/.test(C.ADULT_BASELINE_RULE)
+    && /模糊/.test(C.ADULT_BASELINE_RULE), '');
+  ok('成人+完整版规则只在「明确写出未成年」时拦',
+    /明确写出/.test(C.ADULT_FULL_DETAIL_RULE) && !/暗示未成年/.test(C.ADULT_FULL_DETAIL_RULE), '');
 }
 
 // ============================================================
@@ -222,6 +267,22 @@ console.log('\n【5】图片路径的总结：限制版清空成人字段，基�
     JSON.stringify(basic.characters[0].eroticAbilities));
   ok('成人版：成人字段保留', adult.characters[0].eroticAbilities === '敏感点', JSON.stringify(adult.characters[0].eroticAbilities));
   ok('summary 记录版本', gen.contentMode === 'restricted' && basic.contentMode === 'basic' && adult.contentMode === 'adult', '');
+
+  // 代码兜底：明确未成年的角色，即使成人版也清空
+  const minorPayload = {
+    characters: [{ name: '甲', age: '十六岁', appearance: '黑发', erotic_abilities: '敏感点', 私处细节描写: '乳房：大' }],
+  };
+  const adultMinor = await IS.extractCardSummary({ llm: mkLLM(minorPayload), profiles: [{ name: '甲', appearance: '黑发' }], contentMode: 'adult' });
+  ok('成人版 + 明确未成年：成人字段被清空（代码兜底）',
+    !adultMinor.characters[0].eroticAbilities && !adultMinor.characters[0].privateDetails,
+    JSON.stringify({ e: adultMinor.characters[0].eroticAbilities, p: adultMinor.characters[0].privateDetails }));
+
+  const grownPayload = {
+    characters: [{ name: '甲', age: '二十岁', appearance: '黑发', erotic_abilities: '敏感点', 私处细节描写: '乳房：大' }],
+  };
+  const adultGrown = await IS.extractCardSummary({ llm: mkLLM(grownPayload), profiles: [{ name: '甲', appearance: '黑发' }], contentMode: 'adult' });
+  ok('成人版 + 明确成年：成人字段保留（不误伤）',
+    adultGrown.characters[0].eroticAbilities === '敏感点', JSON.stringify(adultGrown.characters[0].eroticAbilities));
 }
 
 // ============================================================

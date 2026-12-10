@@ -29,7 +29,7 @@ import { parseDateParts } from './dates.js';
 import { generateStatusbar, THEMES } from './step75_statusbar.js';
 import { summarizeGenerate, renderSummaryMarkdown } from './summary.js';
 import { normalizeTier } from './tiers.js';
-import { normalizeContentMode, isRestrictedMode, stripAdultFieldsFromYaml } from './content_mode.js';
+import { normalizeContentMode, isRestrictedMode, stripAdultFieldsFromYaml, isExplicitMinorText } from './content_mode.js';
 import { normalizeCardFormat, isPlainCard, makePlainCard } from './card_format.js';
 import { sliceAllForVision } from './image_slice.js';
 import {
@@ -1048,7 +1048,9 @@ export function renderWorldbookFromProfiles(profiles = [], { title = '' } = {}) 
 export function mergeSummaryCharacters(summaryChars = [], profiles = [], protagonistName = '', contentMode = 'general') {
   const usedProfiles = new Set();
   /** 普通版：渲染后统一删掉成人字段（prompt 已要求，但模型可能照写） */
-  const gate = (yaml) => (isRestrictedMode(contentMode) ? stripAdultFieldsFromYaml(yaml) : yaml);
+  /** 限制版删成人字段；任何版本里 age **明确写出 <18** 的角色也删（代码兜底） */
+  const gate = (yaml) => (isRestrictedMode(contentMode) || isExplicitMinorText(yaml)
+    ? stripAdultFieldsFromYaml(yaml) : yaml);
 
   /** 名字归一化：去「（图N）」、空白、标点、大小写 */
   const norm = (s) => String(s || '')
@@ -1172,7 +1174,8 @@ export async function buildCardFromExtraction(cfg = {}) {
       name: p.name,
       tier: i === 0 || p.name === protagonistName ? '主角' : '主要NPC',
       role: i === 0 ? '主角' : '主要NPC',
-      // 回退路径（没有总结时）：普通版同样要删掉成人字段占位
+      // 回退路径（没有总结时，只剩画面事实）：限制版删成人字段。
+      // （这条路径的 YAML 不含 age/成人字段，年龄兜底只对总结路径有意义）
       content_yaml: isRestrictedMode(contentMode)
         ? stripAdultFieldsFromYaml(renderContentYaml(p, { protagonistName }))
         : renderContentYaml(p, { protagonistName }),

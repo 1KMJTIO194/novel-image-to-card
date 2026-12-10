@@ -21,7 +21,7 @@ import * as S from './steps.js';
 import { normalizeDetailLevel, withDetailRules, isFull } from './detail_level.js';
 import {
   normalizeContentMode, withContentRules, stripAdultFieldsFromYaml, describeContentMode,
-  isRestrictedMode,
+  isRestrictedMode, parseAgeValue,
 } from './content_mode.js';
 
 /** 指涉图片本身的词 —— 出现在卡里就说明模型在描述图，而不是写设定 */
@@ -269,17 +269,20 @@ export async function extractCardSummary(cfg = {}) {
     summary.detailLevel = level;
     summary.contentMode = contentMode;
     /**
-     * 限制版：**代码兜底清空成人字段**（prompt 已经要求省略，但模型可能照写）。
-     * 基础版/成人版保留模型写出的内容（基础版不刻意回避、成人版要求写细）。
+     * 代码兜底清空成人字段：
+     *   · 限制版：整张卡回避成人内容；
+     *   · 任何版本：该角色 age 字段**明确写出 <18**（模型没遵守 prompt 也拦住）。
+     * 基础版/成人版的成年角色保留模型写出的内容。
      * 清空而不是删键，是为了让后续渲染逻辑看到"没有内容"直接跳过。
      */
-    if (isRestrictedMode(contentMode)) {
-      for (const c of summary.characters) {
-        c.eroticAbilities = '';
-        c.privateDetails = '';
-        // 顺手把可能混进 notes 的成人字段标注也去掉
-        if (c.notes) c.notes = stripAdultFieldsFromYaml(c.notes);
-      }
+    for (const c of summary.characters) {
+      const age = parseAgeValue(c.age);
+      const minor = age !== null && age < 18;
+      if (!isRestrictedMode(contentMode) && !minor) continue;
+      c.eroticAbilities = '';
+      c.privateDetails = '';
+      // 顺手把可能混进 notes 的成人字段标注也去掉
+      if (c.notes) c.notes = stripAdultFieldsFromYaml(c.notes);
     }
   }
 
