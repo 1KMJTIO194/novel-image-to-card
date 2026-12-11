@@ -318,16 +318,17 @@ export function apply(ctx) {
       chapterRange: String(fields.chapterRange || 'all'),
       // 生成档位：basic（默认）/ full（更细、更耗 token）
       detailLevel: String(fields.detailLevel || 'basic'),
-      // 角色卡版本：general（默认，不含成人内容）/ adult
-      contentMode: String(fields.contentMode || 'general'),
+      // 角色卡版本：restricted（默认，不含成人内容）/ basic / adult
+      contentMode: String(fields.contentMode || 'restricted'),
       // 角色卡格式：enhanced（默认，含美化与变量）/ plain（普通卡，都无）
       cardFormat: String(fields.cardFormat || 'enhanced'),
       // 剧情大纲：auto / on / off（只对小说生成生效）
       options: (() => {
+        const o = {};
         const v = String(fields.plotOutline || 'auto');
-        if (v === 'on') return { plotOutline: true };
-        if (v === 'off') return { plotOutline: false };
-        return {};
+        if (v === 'on') o.plotOutline = true;
+        else if (v === 'off') o.plotOutline = false;
+        return o;
       })(),
       preset: null,
     }));

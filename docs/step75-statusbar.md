@@ -447,7 +447,7 @@ function pickTheme(genre: string): Theme {
   "id": "regex_body_beautify",
   "scriptName": "正文美化",
   "findRegex": "<zhengwen>([\\s\\S]*?)<\\/zhengwen>",
-  "replaceString": "```\n<!DOCTYPE html>…（.pm-card-container / .pm-card-content 卡片）…\n```",
+  "replaceString": "```\n<!DOCTYPE html>…（.custom-pm-card-container / -shell / -content 沉浸式卡片）…\n```",
   "trimStrings": [],
   "placement": [1, 2],
   "disabled": false,
@@ -460,7 +460,19 @@ function pickTheme(genre: string): Theme {
 }
 ```
 
-背景图：用户上传了场景图 → 用该图 URL；未上传 → 按 genre 用内置占位图（纯色渐变）。
+背景：完整卡默认使用**内置主题渐变**（不请求任何外链，离线可看）；容器上叠两团主题色辉光。
+内部支持 `beautify.background` 传 http(s) 图片 URL —— 有图时改为「暗角渐变 + 背景图」，
+内容层仍是磨砂玻璃卡片（`backdrop-filter`），保证长文可读；UI 不单列这个选项，属于完整卡自带。
+
+**正文层的可读性处理（防「字发虚」）：**
+
+- 正文层**不用** `letter-spacing` 与 `text-shadow` —— 分数字距 + 文字阴影在 125% 缩放 /
+  分数 DPR 下会让中文字形看起来糊了一层；
+- 玻璃层用 93–97% 不透明的主题底色（不是低 alpha 的 `cardBg`），背景不会透上来吃字边缘；
+- `backdrop-filter` 降到 `blur(8px)`：它只模糊**背后**的内容，不会直接模糊自己的文字，
+  但过强的模糊会让人误以为整块发虚；配合近乎不透明的底色，玻璃感仍保留；
+- ST 主题会给 `em` / `q` / `blockquote` 单独上色（`--SmartThemeQuoteColor`），
+  所以这些子元素在作用域内用 `!important` 压平为主题色，避免引号/斜体突然变成刺眼黄色。
 
 **正则 7 · 正文 prompt 隐藏**
 

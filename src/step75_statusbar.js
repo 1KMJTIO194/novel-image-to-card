@@ -445,7 +445,7 @@ function headerFields(fields) {
  * @param {{variables:object, genre?:string, worldName?:string, characterName?:string}} input
  */
 export function buildStatusbar(input = {}) {
-  const { variables = {}, genre = '', worldName = '', characterName = '' } = input;
+  const { variables = {}, genre = '', worldName = '', characterName = '', beautify = {} } = input;
   const fields = selectDisplayFields(variables);
   const layout = decideLayout(fields);
   const theme = pickTheme(genre);
@@ -615,6 +615,11 @@ ${paneCss}
     tabCount: layout.tabCount,
     tabs: layout.tabs.map(t => ({ id: t.id, label: t.label, fieldCount: t.fields.length })),
     displayFields: fields,
+    // 正文美化：随 built 传给 buildRegexScripts；也方便预览/日志核对
+    beautify: {
+      title: String(beautify?.title || '正文').trim() || '正文',
+      background: normalizeBeautifyBackground(beautify?.background),
+    },
   };
 }
 
@@ -663,37 +668,110 @@ export function buildPlainText(fields, layout, { worldName, characterName, theme
 //
 // ⚠️ class 同样必须带 `custom-` 前缀（原因见文件头注释）。
 
-export function buildBodyBeautify(theme) {
+
+
+/** 把 #rrggbb 转成带透明度的 rgba；非纯 hex 原样返回（主题里也有 rgba 值） */
+function withAlpha(color, alpha) {
+  const m = /^#([0-9a-f]{6})$/i.exec(String(color || ''));
+  if (!m) return color;
+  const n = parseInt(m[1], 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+/**
+ * 正文美化基础模版（v2）。
+ *
+ * 设计目标（用户需求：参考 `<zhengwen>` 正文卡片，增加一个正文美化功能 + 基础模版）：
+ *   · **沉浸感**：可选背景图 + 磨砂玻璃内容层 + 主题色描边；没有背景图时用主题渐变，
+ *     **不请求任何外链**（离线也能看）。
+ *   · **可读性优先**：正文层半透明卡片承载，行高 1.95，段落/引用/分隔线都有样式；
+ *     背景图上有暗角渐变，避免文字压在图上看不清。
+ *   · **可定制**：`beautify.background`（http/https 图片 URL）、`beautify.title`（默认「正文」）。
+ *   · **ST 约束**：所有 class 带 `custom-` 前缀；样式只挂容器/后代，不写 body/根选择器
+ *     （ST 会前缀成 `.mes_text body`，永不匹配）；`$1` 捕获组只出现一次。
+ *
+ * @param {object} theme THEMES 里的一项
+ * @param {{background?:string, title?:string}} [options]
+ */
+export function buildBodyBeautify(theme, options = {}) {
   const t = theme || THEMES.default;
-  /**
-   * ⚠️ 样式全部挂在 `.custom-pm-card-container` 上，**不挂 body**。
-   *
-   * ST 的 decodeStyleTags 会给每条规则的选择器加 `.mes_text ` 前缀，
-   * 于是 `body{...}` 变成 `.mes_text body{...}` —— .mes_text 里没有 body，
-   * 这条规则永不匹配（背景与字体一起丢，用户看到的就是"透明"）。
-   * 容器是 .mes_text 的后代，前缀化后正常匹配。
-   */
+  const title = escapeHtml(String(options.title || '正文').trim().slice(0, 24) || '正文');
+  const bg = normalizeBeautifyBackground(options.background);
+
+  const bgCss = bg
+    ? '.custom-pm-card-container{background-image:'
+      + 'linear-gradient(180deg,rgba(6,8,12,.16) 0%,rgba(6,8,12,.5) 62%,rgba(6,8,12,.72) 100%),'
+      + `url("${bg}");`
+      + 'background-size:cover;background-position:center center;background-repeat:no-repeat}'
+    : '.custom-pm-card-container{background:'
+      + `linear-gradient(155deg,${t.bgStart} 0%,${t.bgEnd} 100%)}`;
+
+  const glowCss = bg ? '' : '.custom-pm-card-container::before{content:"";position:absolute;inset:0;'
+    + 'pointer-events:none;z-index:0;background:'
+    + `radial-gradient(520px 260px at 12% 0%,${withAlpha(t.accent, 0.2)} 0%,transparent 62%),`
+    + `radial-gradient(460px 240px at 100% 100%,${withAlpha(t.secondary, 0.18)} 0%,transparent 60%)}\n`;
+
   return '```\n<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="UTF-8">\n<style>\n'
     + '*{margin:0;padding:0;box-sizing:border-box}\n'
-    + '.custom-pm-card-container{max-width:860px;margin:0 auto;border-radius:18px;overflow:hidden;'
-    + `border:1px solid ${t.border};background:linear-gradient(150deg,${t.bgStart} 0%,${t.bgEnd} 100%);`
-    + `color:${t.text};font-family:${t.font};`
-    + 'box-shadow:0 6px 24px rgba(0,0,0,.35)}\n'
-    + '.custom-pm-card-header{display:flex;align-items:center;gap:10px;padding:10px 18px;'
-    + `background:${t.accent};color:${t.bg};font-size:.95rem;letter-spacing:.08em}\n`
-    + '.custom-pm-card-header .custom-pm-card-dot{width:8px;height:8px;border-radius:50%;'
-    + `background:${t.bg};opacity:.7}\n`
-    + '.custom-pm-card-content{padding:20px 24px;line-height:1.85;font-size:1rem;'
-    + `color:${t.text};white-space:pre-wrap;word-break:break-word}\n`
-    + '.custom-pm-card-content p{margin:0 0 .9em}\n'
-    + `.custom-pm-card-content blockquote{border-left:3px solid ${t.secondary};margin:.8em 0;`
-    + `padding:.2em 0 .2em 1em;color:${t.muted}}\n`
-    + `.custom-pm-card-content hr{border:none;border-top:1px dashed ${t.border};margin:1.2em 0}\n`
+    + '.custom-pm-card-container{position:relative;max-width:780px;margin:0 auto;border-radius:20px;'
+    + `overflow:hidden;isolation:isolate;border:1px solid ${t.border};`
+    + 'box-shadow:0 18px 50px rgba(0,0,0,.35),0 2px 8px rgba(0,0,0,.18);'
+    + `color:${t.text};font-family:${t.font}}\n`
+    + bgCss + '\n'
+    + glowCss
+    + '.custom-pm-card-shell{position:relative;z-index:1;margin:14px;border-radius:16px;'
+    // 正文层用 94% 不透明的主题底色：保留一点玻璃感，但不再让背景/渐变透上来吃掉字边缘
+    + `background:linear-gradient(180deg,${withAlpha(t.bg, 0.97)},${withAlpha(t.bg, 0.93)});`
+    + `border:1px solid ${t.border};`
+    + 'backdrop-filter:blur(8px) saturate(1.08);-webkit-backdrop-filter:blur(8px) saturate(1.08);'
+    + 'box-shadow:0 8px 28px rgba(0,0,0,.16);overflow:hidden}\n'
+    + '.custom-pm-card-header{display:flex;align-items:center;gap:10px;padding:12px 20px;'
+    + `border-bottom:1px solid ${t.border};background:linear-gradient(90deg,${withAlpha(t.accent, 0.14)},transparent 70%)}\n`
+    + '.custom-pm-card-dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto;'
+    + `background:${t.accent};box-shadow:0 0 0 4px ${withAlpha(t.accent, 0.14)},0 0 12px ${withAlpha(t.accent, 0.55)}}\n`
+    + '.custom-pm-card-title{font-size:.82rem;letter-spacing:.14em;text-transform:uppercase;'
+    + `color:${t.muted};white-space:nowrap}\n`
+    + '.custom-pm-card-rule{height:1px;flex:1;'
+    + `background:linear-gradient(90deg,${withAlpha(t.accent, 0.4)},transparent)}\n`
+    // 正文：不加 letter-spacing / text-shadow —— 这两项在分数 DPR/125% 缩放下会让中文字形发虚
+    + '.custom-pm-card-content{padding:22px 24px 26px;line-height:1.95;font-size:1.02rem;'
+    + `color:${t.text};white-space:pre-wrap;word-break:break-word;letter-spacing:normal;`
+    + 'text-shadow:none;font-weight:400}\n'
+    + '.custom-pm-card-content p{margin:0 0 .85em}\n'
+    + '.custom-pm-card-content p:last-child{margin-bottom:0}\n'
+    + `.custom-pm-card-content blockquote{border-left:3px solid ${withAlpha(t.accent, 0.6)};margin:.9em 0;`
+    + `padding:.35em 0 .35em 1em;color:${t.muted} !important;background:${withAlpha(t.accent, 0.06)};`
+    + 'border-radius:0 8px 8px 0}\n'
+    + `.custom-pm-card-content hr{border:none;border-top:1px dashed ${t.border};margin:1.4em 0}\n`
+    // ST 主题会给 em / q / blockquote 单独上色（--SmartThemeQuoteColor），
+    // 子元素优先级更高；这里用作用域内的高优先级规则压平，避免引号/斜体变成刺眼的黄色。
+    + `.custom-pm-card-content strong{color:${t.accent} !important}\n`
+    + `.custom-pm-card-content em{color:${t.secondary} !important;font-style:italic}\n`
+    + `.custom-pm-card-content q{color:${t.muted} !important;quotes:"「" "」"}\n`
+    + `.custom-pm-card-content ::selection{background:${withAlpha(t.accent, 0.4)};color:${t.text}}\n`
+    + '@media (max-width:640px){.custom-pm-card-shell{margin:10px}'
+    + '.custom-pm-card-content{padding:18px 16px 20px;font-size:1rem;line-height:1.9}'
+    + '.custom-pm-card-header{padding:10px 16px}}\n'
     + '</style>\n</head>\n<body>\n'
     + '<div class="custom-pm-card-container">\n'
-    + '<div class="custom-pm-card-header"><span class="custom-pm-card-dot"></span><span>正文</span></div>\n'
+    + '<div class="custom-pm-card-shell">\n'
+    + '<div class="custom-pm-card-header"><span class="custom-pm-card-dot"></span>'
+    + `<span class="custom-pm-card-title">${title}</span><span class="custom-pm-card-rule"></span></div>\n`
     + '<div class="custom-pm-card-content">$1</div>\n'
-    + '</div>\n</body>\n</html>\n```';
+    + '</div>\n</div>\n</body>\n</html>\n```';
+}
+
+/**
+ * 背景图 URL 白名单：只接受 http(s)，拒绝引号/括号/空白/尖括号等可能
+ * 破坏 CSS 或注入标签的字符。非法值静默退回内置渐变（不阻断生成）。
+ */
+export function normalizeBeautifyBackground(raw) {
+  const s = String(raw || '').trim();
+  if (!s || s.length > 600) return '';
+  if (!/^https?:\/\//i.test(s)) return '';
+  if (/[\s"'()`\\<>]/.test(s)) return '';
+  return s;
 }
 
 // ============================================================
@@ -719,7 +797,7 @@ const UPDATE_REGEX = '/<update(?:variable)?>(?:(?!.*<\\/update(?:variable)?>).*$
  *
  * @param {{html:string, plainText:string, theme:object}} p
  */
-export function buildRegexScripts({ html, plainText, theme } = {}) {
+export function buildRegexScripts({ html, plainText, theme, beautify = {} } = {}) {
   const t = theme || THEMES.default;
   return [
     // 1. 思维链隐藏：分析标签整段不显示、不进 prompt
@@ -798,7 +876,7 @@ export function buildRegexScripts({ html, plainText, theme } = {}) {
       id: 'regex_body_beautify',
       scriptName: '正文美化',
       findRegex: '/<zhengwen>([\\s\\S]*?)<\\/zhengwen>/gsi',
-      replaceString: buildBodyBeautify(t),
+      replaceString: buildBodyBeautify(t, beautify),
       trimStrings: [],
       placement: [1, 2],
       disabled: false,
@@ -1080,8 +1158,8 @@ export function checkClassPairing(html) {
  * @returns {Promise<object>} { statusbar, regexScripts, placeholder, bodyWrapper, validation }
  */
 export async function generateStatusbar(input = {}) {
-  const { variables = {}, genre = '', worldName = '', characterName = '' } = input;
-  const built = buildStatusbar({ variables, genre, worldName, characterName });
+  const { variables = {}, genre = '', worldName = '', characterName = '', beautify = {} } = input;
+  const built = buildStatusbar({ variables, genre, worldName, characterName, beautify });
   const theme = THEMES[built.theme] || THEMES.default;
 
   const regexScripts = buildRegexScripts(built);
@@ -1096,6 +1174,8 @@ export async function generateStatusbar(input = {}) {
       tabCount: built.tabCount,
       tabs: built.tabs,
       fieldCount: built.displayFields.length,
+      // 正文美化配置（预览页/排错用）
+      beautify: built.beautify,
       // 被选中展示的字段清单（含 path / group / valueType），
       // 供 pipeline 落盘 statusbar.json、预览页替换示例值使用。
       fields: built.displayFields,

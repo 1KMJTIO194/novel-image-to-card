@@ -752,7 +752,31 @@ export async function runPipeline(config, send) {
     log('WARN', `有提及的章节号不在章节表里：${merged.report.orphanChapters.slice(0, 5).join('、')}`);
   }
   // 人物名单（全局）：Step 5 的人物档案按这份名单逐个生成
-  const mergedRoster = merged.roster;
+  let mergedRoster = merged.roster;
+  /**
+   * 名单为空的兜底：从**事件参与者**回收"可扮演角色"。
+   *
+   * 为什么需要：`STEP_5_CHARACTER_LIST` 刻意只收**专有名字**（不收「老师」「辣妹」
+   * 这类描述性称呼），但有些作品通篇没有专名（第一人称短篇尤其常见），
+   * 结果 roster 为 0、整张卡一个人物条目都没有（实测 task_1796933392624：
+   * 9132 字、6 个事件，人物 0）。
+   *
+   * 这里只做**确定性兜底**，不额外调用模型：
+   *   · 从已抽出的剧情事件 `participants` 里取角色（模型已经点名"谁参与了这件事"）
+   *   · 过滤代词/群体词/纯身份泛称（他、她、众人、学生们…）
+   *   · 必须真的在原文里出现过
+   * 用描述性称呼当 name（如「老师」「辣妹」），并在日志里明确提示需要人工核对。
+   */
+  if (!mergedRoster.length) {
+    const fallbackRoster = rosterFromEventParticipants(events, text, { max: Math.min(8, maxCharacters) });
+    if (fallbackRoster.length) {
+      mergedRoster = classifyByStoryShare(fallbackRoster, chunks, {
+        protagonistName: userMode.protagonistName || '',
+      }).map(r => ({ ...r, role: r.tier }));
+      log('WARN', `人物名单为空（原文可能没有专名），已从事件参与者回收 ${mergedRoster.length} 个角色：`
+        + `${mergedRoster.map(r => r.name).join('、')} —— 用描述性称呼命名，建议人工核对`);
+    }
+  }
 
   // ===== Step 1（全局）时间线 =====
   // 原点识别与时间线求解必须**全局做一次**：
@@ -2284,6 +2308,46 @@ export function looksLikeNonPerson(name) {
  *   - 匹配用 appearsInTextLoose() 的宽松三档，而不是严格 includes
  *   - 返回 { roster, dropped }，把丢弃原因一并交出去，便于日志与排错
  */
+/**
+ * 从剧情事件的 `participants` 回收人物名单（无专名作品的兜底）。
+ *
+ * 背景：名单 prompt 只收专有名字，描述性称呼（老师 / 辣妹 / 麻花辫女生）会被
+ * `isDescriptorName` 丢掉。但有些作品全篇没有专名，结果 0 人物。
+ * 事件抽取的 participants 是模型已经点过名的"谁参与了这件事"，用它兜底最稳。
+ *
+ * 仍要过滤：代词、群体词、没有区分度的泛称；且必须真的在原文出现过。
+ *
+ * @param {Array<{participants?: string[]}>} events
+ * @param {string} text 原文
+ * @param {{max?:number}} [opts]
+ * @returns {Array<{name:string, aliases:string[], role:string}>}
+ */
+export function rosterFromEventParticipants(events, text, { max = 8 } = {}) {
+  const GENERIC = new Set([
+    '我', '你', '他', '她', '它', '我们', '你们', '他们', '她们', '它们',
+    '众人', '大家', '所有人', '全部人', '对方', '某人', '那人', '旁人', '路人',
+    '男人', '女人', '少年', '少女', '孩子', '孩子们', '学生', '学生们', '女学生', '男学生',
+    '一群人', '一人', '两人', '三人', '几人', '有人', '人们',
+  ]);
+  const counts = new Map();
+  for (const e of Array.isArray(events) ? events : []) {
+    const parts = Array.isArray(e?.participants) ? e.participants : [];
+    for (const p of parts) {
+      const s = String(p || '').trim();
+      if (!s || s.length > 12) continue;
+      if (GENERIC.has(s)) continue;
+      // 代词开头（他/她/它/你/我）或带"们"的集合都不是可扮演个体
+      if (/^[他她它你我]/.test(s) || /们$/.test(s)) continue;
+      if (!appearsInText(s, text)) continue;
+      counts.set(s, (counts.get(s) || 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, max)
+    .map(([name]) => ({ name, aliases: [], role: '次要NPC' }));
+}
+
 export function sanitizeRoster(rawList, text, { max = 20 } = {}) {
   const out = [];
   const dropped = [];

@@ -17,6 +17,7 @@ import {
   buildRegexScripts,
   buildPlainText,
   buildBodyBeautify,
+  normalizeBeautifyBackground,
   validateStatusbar,
   checkHtmlSyntax,
   checkPaths,
@@ -570,11 +571,49 @@ console.log('\n【13】降级与边界');
   ok('恶意输入仍无 HTML 语法错误', checkHtmlSyntax(evil.statusbar.html).length === 0,
     checkHtmlSyntax(evil.statusbar.html).join('；'));
 
-  // 正文美化（class 同样带 custom- 前缀，理由见文件头注释）
-  ok('正文美化含 custom-pm-card-container',
-    buildBodyBeautify(THEMES.xianxia).includes('.custom-pm-card-container'));
-  ok('正文美化含 $1 捕获组', buildBodyBeautify(THEMES.xianxia).includes('>$1</div>'));
-  ok('正文美化按主题取色', buildBodyBeautify(THEMES.xianxia).includes(THEMES.xianxia.accent));
+  // 正文美化（完整卡自带；class 同样带 custom- 前缀）
+  const cardHtml = buildBodyBeautify(THEMES.xianxia);
+  ok('正文美化含 custom-pm-card-container / shell',
+    cardHtml.includes('.custom-pm-card-container') && cardHtml.includes('.custom-pm-card-shell'));
+  ok('正文美化是磨砂玻璃卡片', /backdrop-filter:blur\(8px\)/.test(cardHtml) && cardHtml.includes('custom-pm-card-content'));
+  ok('正文层不再用 letter-spacing / text-shadow 糊字',
+    /letter-spacing:normal/.test(cardHtml) && /text-shadow:none/.test(cardHtml)
+    && !/\.custom-pm-card-content\{[^}]*letter-spacing:\.01em/.test(cardHtml));
+  ok('正文层接近不透明（背景不再透上来吃字边缘）',
+    /\.custom-pm-card-shell\{[^}]*linear-gradient\(180deg,rgba\([^)]*0\.97\)/.test(cardHtml), '');
+  ok('ST 主题色覆盖：strong/em/q/blockquote 都加了作用域内 !important',
+    /custom-pm-card-content strong\{[^}]*!important/.test(cardHtml)
+    && /custom-pm-card-content em\{[^}]*!important/.test(cardHtml)
+    && /custom-pm-card-content q\{[^}]*!important/.test(cardHtml)
+    && /custom-pm-card-content blockquote\{[^}]*!important/.test(cardHtml), '');
+  ok('正文美化含 $1 捕获组（且只出现一次）', (cardHtml.match(/\$1/g) || []).length === 1 && cardHtml.includes('>$1</div>'));
+  ok('正文美化默认标题「正文」', cardHtml.includes('custom-pm-card-title">正文</span>'));
+  ok('默认不请求外链背景', !/https?:\/\//.test(cardHtml));
+  ok('正文美化按主题取色', cardHtml.includes(THEMES.xianxia.accent));
+  ok('标题会被转义（不能注入 HTML）',
+    buildBodyBeautify(THEMES.xianxia, { title: '<b>X</b>' }).includes('&lt;b&gt;X&lt;/b&gt;'));
+
+  // 可选背景图（内部能力；UI 不单列，完整卡默认用渐变）
+  const withBg = buildBodyBeautify(THEMES.xianxia, { background: 'https://example.com/a.jpg' });
+  ok('自定义背景图写进 CSS', withBg.includes('url("https://example.com/a.jpg")'));
+  ok('背景图只接受 http(s)', normalizeBeautifyBackground('javascript:alert(1)') === ''
+    && normalizeBeautifyBackground('data:image/png;base64,x') === ''
+    && normalizeBeautifyBackground('https://x/y.jpg') === 'https://x/y.jpg');
+  ok('背景图拒绝引号/括号注入',
+    normalizeBeautifyBackground('https://x/a".jpg') === '' && normalizeBeautifyBackground('https://x/a(b).jpg') === '');
+  const bgRegex = (await generateStatusbar({
+    variables: { world: { time: 'x', phase: 'p' } },
+    beautify: { title: '序章', background: 'https://example.com/bg.jpg' },
+  })).regexScripts.find(r => r.id === 'regex_body_beautify');
+  ok('generateStatusbar 把标题/背景传进正文美化正则',
+    bgRegex.replaceString.includes('序章') && bgRegex.replaceString.includes('url("https://example.com/bg.jpg")'));
+
+  // 防回归：正文美化里的 class 同样必须全部 custom- 前缀，且与 CSS 选择器对得上
+  const cardClasses = [...cardHtml.matchAll(/class="([^"]*)"/g)]
+    .flatMap(m => m[1].split(/\s+/)).filter(Boolean);
+  ok('正文美化 class 全部带 custom- 前缀', cardClasses.every(c => c.startsWith('custom-')), JSON.stringify(cardClasses));
+  ok('正文美化 class 与 CSS 选择器一一对应', checkClassPairing(cardHtml).length === 0,
+    checkClassPairing(cardHtml).join('；'));
 
   /**
    * 防回归：**HTML 用到的 class 必须在 CSS 里有同名选择器**。

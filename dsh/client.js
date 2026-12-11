@@ -557,7 +557,7 @@ window.__ModuleLoader__.load({
               h('option', { value: 'enhanced' }, '完整卡（默认，含状态栏美化与变量树）'),
               h('option', { value: 'plain' }, '普通卡（无美化、无变量，导入即用）')),
               h('div', { className: 'n2c-hint' },
-                '普通卡不需要「酒馆助手」与「MVU」扩展；完整卡带状态面板与变量推进。')))
+                '普通卡不需要「酒馆助手」与「MVU」扩展；完整卡带正文卡片、状态面板与变量推进。')))
           : null,
 
         h('div', { className: 'n2c-row' },

@@ -280,7 +280,7 @@ export async function renderGenerate(mount, params) {
    * （不需要「MVU」框架），导入即用。
    */
   const cardFormatSelect = el('select', { id: 'f-card-format', name: 'cardFormat' },
-    el('option', { value: 'enhanced', selected: true }, '完整卡（默认，含状态栏美化与变量树）'),
+    el('option', { value: 'enhanced', selected: true }, '完整卡（默认，含正文/状态栏美化与变量树）'),
     el('option', { value: 'plain' }, '普通卡（无美化、无变量，导入即用）'));
 
   /**
@@ -590,9 +590,9 @@ export async function renderGenerate(mount, params) {
       control: cardFormatSelect,
       id: 'f-card-format',
       name: 'cardFormat',
-      hint: '完整卡：带状态栏美化（HTML 面板 + 7 条正则）与变量树（MVU），'
-        + '需要安装「酒馆助手」与「MVU」扩展。普通卡：都没有，纯 ST 原生字段 + 世界书，'
-        + '导入即用，也不需要那两扩展。',
+      hint: '完整卡：带正文美化（<zhengwen> 正文卡片）、状态栏美化（HTML 面板 + 7 条正则）'
+        + '与变量树（MVU），需要安装「酒馆助手」与「MVU」扩展。'
+        + '普通卡：都没有，纯 ST 原生字段 + 世界书，导入即用，也不需要那两扩展。',
     }),
   );
 
