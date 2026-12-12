@@ -20,30 +20,97 @@ window.__ModuleLoader__.load({
 
     // ---------- 样式（组件内渲染，卸载即消失） ----------
     const CSS = `
-.n2c-root{font:13px/1.6 var(--dsw-font-family,system-ui,sans-serif);color:var(--dsw-alias-text-primary,#e6e6e6);display:flex;flex-direction:column;gap:10px;padding:12px;height:100%;box-sizing:border-box}
+.n2c-root{font:13px/1.6 var(--dsw-font-family,system-ui,sans-serif);color:var(--dsw-alias-text-primary,#e6e6e6);display:flex;flex-direction:column;gap:12px;padding:16px 18px;height:100%;box-sizing:border-box;max-width:1180px;margin:0 auto;overflow:hidden}
+.n2c-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.n2c-brand{display:flex;align-items:center;gap:10px;min-width:0}
+.n2c-logo{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:20px;flex:0 0 auto;background:linear-gradient(135deg,var(--dsw-alias-accent,rgba(59,130,246,.28)),transparent 78%);border:1px solid var(--dsw-alias-border,rgba(255,255,255,.14))}
+.n2c-title{font-size:16px;font-weight:600;letter-spacing:.01em;line-height:1.3}
+.n2c-sub{font-size:11.5px;color:var(--dsw-alias-text-tertiary,#7b8794);line-height:1.4}
+.n2c-header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.n2c-badge{font-size:11px;padding:2px 9px;border-radius:99px;border:1px solid var(--dsw-alias-border,rgba(255,255,255,.14));color:var(--dsw-alias-text-secondary,#9aa4b2);white-space:nowrap}
+.n2c-badge[data-tone="run"]{color:var(--dsw-alias-accent,#60a5fa);border-color:var(--dsw-alias-accent,#60a5fa)}
+.n2c-badge[data-tone="ok"]{color:var(--dsw-alias-success,#22c55e);border-color:var(--dsw-alias-success,#22c55e)}
+.n2c-badge[data-tone="err"]{color:var(--dsw-alias-danger,#ef4444);border-color:var(--dsw-alias-danger,#ef4444)}
+.n2c-badge[data-tone="warn"]{color:var(--dsw-alias-warning,#f59e0b);border-color:var(--dsw-alias-warning,#f59e0b)}
+.n2c-tabs{display:flex;gap:4px;padding:4px;border:1px solid var(--dsw-alias-border,rgba(255,255,255,.12));border-radius:11px;background:var(--dsw-alias-bg-input,rgba(255,255,255,.03));align-self:flex-start;max-width:100%;overflow-x:auto}
+.n2c-tab{display:flex;align-items:center;gap:6px;padding:6px 13px;border-radius:8px;border:0;background:transparent;color:var(--dsw-alias-text-secondary,#9aa4b2);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.n2c-tab:hover:not(:disabled){background:var(--dsw-alias-bg-button-hover,rgba(255,255,255,.08));color:var(--dsw-alias-text-primary,#e6e6e6)}
+.n2c-tab[data-on="1"]{background:var(--dsw-alias-accent,#3b82f6);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.n2c-tab:disabled{opacity:.55;cursor:not-allowed}
+.n2c-tab-icon{font-size:13px;line-height:1}
+.n2c-layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;flex:1;min-height:0}
+.n2c-main,.n2c-rail{display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto;padding-right:2px}
+.n2c-rail{gap:10px}
+.n2c-section{background:var(--dsw-alias-bg-card,rgba(255,255,255,.025));border:1px solid var(--dsw-alias-border,rgba(255,255,255,.12));border-radius:13px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.n2c-section-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0}
+.n2c-step{font-size:10.5px;font-weight:600;letter-spacing:.1em;color:var(--dsw-alias-text-tertiary,#7b8794)}
+.n2c-section-title{font-size:13px;font-weight:600;margin:0;line-height:1.4}
+.n2c-section-sub{font-size:11.5px;color:var(--dsw-alias-text-tertiary,#7b8794);min-width:0}
+.n2c-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.n2c-span2{grid-column:1/-1}
 .n2c-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.n2c-col{display:flex;flex-direction:column;gap:6px}
+.n2c-col{display:flex;flex-direction:column;gap:6px;min-width:0}
 .n2c-label{font-size:12px;color:var(--dsw-alias-text-secondary,#9aa4b2)}
-.n2c-input,.n2c-textarea,.n2c-select{background:var(--dsw-alias-bg-input,rgba(255,255,255,.04));color:inherit;border:1px solid var(--dsw-alias-border,rgba(255,255,255,.14));border-radius:6px;padding:6px 8px;font:inherit;width:100%;box-sizing:border-box}
-.n2c-textarea{min-height:150px;resize:vertical;font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:12px}
-.n2c-btn{background:var(--dsw-alias-bg-button,rgba(255,255,255,.08));color:inherit;border:1px solid var(--dsw-alias-border,rgba(255,255,255,.16));border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}
+.n2c-input,.n2c-textarea,.n2c-select{background:var(--dsw-alias-bg-input,rgba(255,255,255,.04));color:inherit;border:1px solid var(--dsw-alias-border,rgba(255,255,255,.14));border-radius:7px;padding:7px 9px;font:inherit;width:100%;box-sizing:border-box;transition:border-color .15s ease,background .15s ease}
+.n2c-input:hover,.n2c-textarea:hover,.n2c-select:hover{border-color:var(--dsw-alias-border-hover,rgba(255,255,255,.26))}
+.n2c-textarea{min-height:132px;resize:vertical;font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:12px;line-height:1.55}
+.n2c-btn{background:var(--dsw-alias-bg-button,rgba(255,255,255,.08));color:inherit;border:1px solid var(--dsw-alias-border,rgba(255,255,255,.16));border-radius:7px;padding:6px 12px;font:inherit;cursor:pointer;transition:background .15s ease,border-color .15s ease,opacity .15s ease}
 .n2c-btn:hover:not(:disabled){background:var(--dsw-alias-bg-button-hover,rgba(255,255,255,.14))}
 .n2c-btn:disabled{opacity:.5;cursor:not-allowed}
 .n2c-btn-primary{background:var(--dsw-alias-accent,#3b82f6);border-color:transparent;color:#fff}
-.n2c-tabs{display:flex;gap:4px;border-bottom:1px solid var(--dsw-alias-border,rgba(255,255,255,.14));padding-bottom:6px}
-.n2c-tab{padding:4px 10px;border-radius:6px;cursor:pointer;font-size:12px;color:var(--dsw-alias-text-secondary,#9aa4b2)}
-.n2c-tab[data-on="1"]{background:var(--dsw-alias-bg-button,rgba(255,255,255,.1));color:var(--dsw-alias-text-primary,#e6e6e6)}
-.n2c-log{flex:1;min-height:120px;max-height:38vh;overflow:auto;background:var(--dsw-alias-bg-code,rgba(0,0,0,.25));border-radius:6px;padding:8px;font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:11.5px;white-space:pre-wrap;word-break:break-word}
+.n2c-btn-primary:hover:not(:disabled){background:var(--dsw-alias-accent-hover,var(--dsw-alias-accent,#3b82f6))}
+.n2c-btn-sm{padding:3px 8px;font-size:11px;border-radius:6px}
+.n2c-status-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.n2c-status-text{font-size:12.5px;font-weight:600}
+.n2c-dot{width:8px;height:8px;border-radius:50%;background:var(--dsw-alias-text-tertiary,#7b8794);flex:0 0 auto}
+.n2c-dot[data-tone="run"]{background:var(--dsw-alias-accent,#60a5fa);box-shadow:0 0 0 3px var(--dsw-alias-accent-soft,rgba(59,130,246,.18))}
+.n2c-dot[data-tone="ok"]{background:var(--dsw-alias-success,#22c55e)}
+.n2c-dot[data-tone="err"]{background:var(--dsw-alias-danger,#ef4444)}
+.n2c-dot[data-tone="warn"]{background:var(--dsw-alias-warning,#f59e0b)}
+.n2c-log{flex:1;min-height:110px;max-height:32vh;overflow:auto;background:var(--dsw-alias-bg-code,rgba(0,0,0,.25));border:1px solid var(--dsw-alias-border,rgba(255,255,255,.08));border-radius:8px;padding:9px 10px;font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:11.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.n2c-log-rail{min-height:96px;max-height:26vh}
 .n2c-err{color:var(--dsw-alias-danger,#ef4444)}
+.n2c-err-box{border:1px solid var(--dsw-alias-danger,#ef4444);border-radius:8px;padding:7px 9px;font-size:12px;background:rgba(239,68,68,.08)}
 .n2c-ok{color:var(--dsw-alias-success,#22c55e)}
-.n2c-hint{font-size:11.5px;color:var(--dsw-alias-text-tertiary,#7b8794)}
-.n2c-bar{height:3px;background:var(--dsw-alias-bg-button,rgba(255,255,255,.1));border-radius:3px;overflow:hidden}
-.n2c-bar>i{display:block;height:100%;background:var(--dsw-alias-accent,#3b82f6);transition:width .3s ease}
-.n2c-card{border:1px solid var(--dsw-alias-border,rgba(255,255,255,.14));border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px}
-.n2c-file{display:flex;justify-content:space-between;gap:8px;font-size:12px}
-.n2c-pill{font-size:11px;padding:1px 7px;border-radius:99px;background:var(--dsw-alias-bg-button,rgba(255,255,255,.1))}
+.n2c-hint{font-size:11.5px;color:var(--dsw-alias-text-tertiary,#7b8794);line-height:1.5}
+.n2c-bar{height:4px;background:var(--dsw-alias-bg-button,rgba(255,255,255,.1));border-radius:4px;overflow:hidden}
+.n2c-bar>i{display:block;height:100%;background:var(--dsw-alias-accent,#3b82f6);transition:width .3s ease;border-radius:4px}
+.n2c-card{border:1px solid var(--dsw-alias-border,rgba(255,255,255,.12));border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--dsw-alias-bg-card,rgba(255,255,255,.025))}
+.n2c-file{display:flex;justify-content:space-between;gap:8px;font-size:12px;align-items:center;min-width:0}
+.n2c-file>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.n2c-pill{font-size:10.5px;padding:1px 7px;border-radius:99px;background:var(--dsw-alias-bg-button,rgba(255,255,255,.1));color:var(--dsw-alias-text-secondary,#9aa4b2);white-space:nowrap}
+.n2c-details{border-top:1px dashed var(--dsw-alias-border,rgba(255,255,255,.14));padding-top:10px}
+.n2c-details>summary{cursor:pointer;font-size:11.5px;color:var(--dsw-alias-text-secondary,#9aa4b2);user-select:none}
+.n2c-details[open]>summary{color:var(--dsw-alias-text-primary,#e6e6e6)}
+.n2c-path{font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:11px;line-height:1.5;word-break:break-all;user-select:all;color:var(--dsw-alias-text-secondary,#9aa4b2);background:var(--dsw-alias-bg-code,rgba(0,0,0,.2));border-radius:6px;padding:6px 8px}
+.n2c-task-row{display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px dashed var(--dsw-alias-border,rgba(255,255,255,.08));font-size:11.5px}
+.n2c-task-row:last-child{border-bottom:0}
+.n2c-task-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-text-secondary,#9aa4b2)}
+.n2c-task-actions{display:flex;gap:4px;flex:0 0 auto}
+.n2c-empty{font-size:11.5px;color:var(--dsw-alias-text-tertiary,#7b8794);padding:4px 0}
 .n2c-panel-icon{display:inline-flex;align-items:center;justify-content:center;line-height:1;border-radius:6px;opacity:.72}
 .n2c-panel-icon[data-active="1"]{opacity:1;background:var(--dsw-alias-bg-button,rgba(255,255,255,.12))}
+.n2c-modal-backdrop{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:20px}
+.n2c-modal{width:100%;max-width:760px;max-height:86vh;overflow:auto;background:var(--dsw-alias-bg-panel,var(--dsw-alias-bg-card,rgba(22,26,32,.98)));border:1px solid var(--dsw-alias-border,rgba(255,255,255,.16));border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 24px 80px rgba(0,0,0,.45)}
+.n2c-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.n2c-modal-title{font-size:15px;font-weight:600;line-height:1.4}
+.n2c-modal-actions{border-top:1px dashed var(--dsw-alias-border,rgba(255,255,255,.14));padding-top:10px;justify-content:flex-end}
+.n2c-preview-block{border:1px solid var(--dsw-alias-border,rgba(255,255,255,.1));border-radius:8px;padding:7px 9px;background:var(--dsw-alias-bg-input,rgba(255,255,255,.03))}
+.n2c-preview-block>summary{cursor:pointer;font-size:12px;color:var(--dsw-alias-text-secondary,#9aa4b2);user-select:none}
+.n2c-preview-text{margin-top:6px;font-size:12px;line-height:1.65;white-space:pre-wrap;word-break:break-word;max-height:34vh;overflow:auto;color:var(--dsw-alias-text-primary,#e6e6e6)}
+.n2c-preview-stats{gap:6px}
+.n2c-library{display:grid;grid-template-columns:300px minmax(0,1fr);gap:12px;flex:1;min-height:0}
+.n2c-library-list,.n2c-library-detail{background:var(--dsw-alias-bg-card,rgba(255,255,255,.025));border:1px solid var(--dsw-alias-border,rgba(255,255,255,.12));border-radius:13px;padding:12px;display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto}
+.n2c-task-list-scroll{display:flex;flex-direction:column;gap:5px;overflow-y:auto;min-height:0;padding-right:2px}
+.n2c-task-item{display:flex;flex-direction:column;gap:3px;text-align:left;width:100%;box-sizing:border-box;padding:8px 9px;border-radius:8px;border:1px solid transparent;background:var(--dsw-alias-bg-input,rgba(255,255,255,.03));color:inherit;font:inherit;cursor:pointer}
+.n2c-task-item:hover{background:var(--dsw-alias-bg-button-hover,rgba(255,255,255,.09))}
+.n2c-task-item[data-on="1"]{border-color:var(--dsw-alias-accent,#3b82f6);background:var(--dsw-alias-bg-button,rgba(255,255,255,.08))}
+.n2c-task-item-title{font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.n2c-task-item-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.n2c-artifact-pre{margin:0;padding:10px;border-radius:8px;background:var(--dsw-alias-bg-code,rgba(0,0,0,.28));border:1px solid var(--dsw-alias-border,rgba(255,255,255,.1));font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:11.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word;max-height:58vh;overflow:auto;color:var(--dsw-alias-text-primary,#e6e6e6)}
+.n2c-modal-wide{max-width:900px}
+@media (max-width:900px){.n2c-root{overflow:auto;padding:12px}.n2c-layout{grid-template-columns:1fr;overflow:visible}.n2c-main,.n2c-rail{overflow:visible}.n2c-form-grid{grid-template-columns:1fr}.n2c-library{grid-template-columns:1fr}.n2c-library-list{max-height:40vh}.n2c-logo{width:34px;height:34px;font-size:18px}}
+
 `;
 
     function useStyles() {
@@ -58,6 +125,19 @@ window.__ModuleLoader__.load({
 
     const Field = (props) => h('label', { className: 'n2c-col' },
       h('span', { className: 'n2c-label' }, props.label),
+      props.children);
+
+    /**
+     * 通用分区卡片。
+     *
+     * ⚠️ 必须定义在 Panel **外面**：定义在 Panel 内会每次渲染都生成新的组件类型，
+     * React 会把整棵子树卸载重挂 —— 输入框每敲一个字就丢焦点。
+     */
+    const Section = (props) => h('section', { className: 'n2c-section' },
+      h('div', { className: 'n2c-section-head' },
+        h('span', { className: 'n2c-step' }, props.step),
+        h('h3', { className: 'n2c-section-title' }, props.title),
+        props.sub ? h('span', { className: 'n2c-section-sub' }, props.sub) : null),
       props.children);
 
     /** 三种指令快捷按钮 */
@@ -177,6 +257,16 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState(null);
       const [artifacts, setArtifacts] = useState([]);
       const [tasks, setTasks] = useState([]);
+      /** 角色卡预览弹层：{ taskId, card } / null */
+      const [cardView, setCardView] = useState(null);
+      const [cardLoading, setCardLoading] = useState(false);
+      const [cardError, setCardError] = useState(null);
+      /** 任务库：搜索 / 打开的历史任务详情 / 文本产物预览 */
+      const [taskQuery, setTaskQuery] = useState('');
+      const [libraryTask, setLibraryTask] = useState(null);
+      const [libraryLoading, setLibraryLoading] = useState(false);
+      const [libraryError, setLibraryError] = useState(null);
+      const [artifactView, setArtifactView] = useState(null);
       /** 本任务的产物目录（绝对路径），用于"打开目录 / 复制路径" */
       const [outDir, setOutDir] = useState('');
 
@@ -206,6 +296,80 @@ window.__ModuleLoader__.load({
           if (j.error) setError(j.error);
         } catch (_) { /* 忽略 */ }
       }, []);
+
+      /**
+       * 在面板里打开角色卡预览。
+       *
+       * 走 `GET /novel2card/card?id=...`：服务端按 taskId 从磁盘定位产物目录并解析
+       * `character_card.json`，**不依赖内存里的 job** —— 插件重载后的旧任务也能看。
+       */
+      const openCard = useCallback(async (id) => {
+        if (!id) return;
+        setCardView({ taskId: id, card: null });
+        setCardError(null);
+        setCardLoading(true);
+        try {
+          const r = await fetch(`${API}/card?id=${encodeURIComponent(id)}`);
+          const j = await r.json();
+          if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+          setCardView({ taskId: id, card: j.card });
+        } catch (e) {
+          setCardError(e.message);
+        } finally {
+          setCardLoading(false);
+        }
+      }, []);
+
+      const closeCard = useCallback(() => {
+        setCardView(null);
+        setCardError(null);
+        setCardLoading(false);
+      }, []);
+
+      /** 拉任务列表（磁盘历史 + 内存运行中，由服务端合并） */
+      const loadTasks = useCallback(async () => {
+        try {
+          const r = await fetch(`${API}/tasks`);
+          const j = await r.json();
+          setTasks(j.tasks || []);
+        } catch (_) { /* 忽略 */ }
+      }, []);
+
+      /** 打开任务库里的某个任务，拉详情与产物清单 */
+      const openLibraryTask = useCallback(async (id) => {
+        if (!id) return;
+        setLibraryLoading(true);
+        setLibraryError(null);
+        try {
+          const r = await fetch(`${API}/task?id=${encodeURIComponent(id)}`);
+          const j = await r.json();
+          if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+          setLibraryTask(j);
+        } catch (e) {
+          setLibraryError(e.message);
+          setLibraryTask(null);
+        } finally {
+          setLibraryLoading(false);
+        }
+      }, []);
+
+      /** 查看文本类产物（worldbook / variables / timeline / README / log…） */
+      const openArtifact = useCallback(async (taskId, name) => {
+        if (!name) return;
+        if (name === 'character_card.json') { openCard(taskId); return; }
+        setArtifactView({ taskId, name, text: '读取中…' });
+        try {
+          const r = await fetch(`${API}/file?id=${encodeURIComponent(taskId)}&name=${encodeURIComponent(name)}`);
+          if (!r.ok) {
+            const j = await r.json().catch(() => ({}));
+            throw new Error(j.error || `HTTP ${r.status}`);
+          }
+          const text = await r.text();
+          setArtifactView({ taskId, name, text });
+        } catch (e) {
+          setArtifactView({ taskId, name, text: `读取失败：${e.message}` });
+        }
+      }, [openCard]);
 
       /**
        * 在系统文件管理器里打开产物目录。
@@ -298,11 +462,16 @@ window.__ModuleLoader__.load({
             if (saved.model) setModel(saved.model);
           }
         } catch (_) { /* 忽略 */ }
-        fetch(`${API}/tasks`).then(r => r.json()).then(j => setTasks(j.tasks || [])).catch(() => {});
+        loadTasks();
         // 工具默认配置状态（DSH 聊天里的 novel2card_* 工具用）
         fetch(`${API}/tool-config`).then(r => r.json()).then(j => setToolConfig(j.config || null)).catch(() => {});
         return () => { try { esRef.current?.close(); } catch (_) { /* 忽略 */ } };
       }, []);
+
+      // 切到任务库时刷新（磁盘历史任务可能在其他页面新增）
+      useEffect(() => {
+        if (tab === 'library') loadTasks();
+      }, [tab, loadTasks]);
 
       useEffect(() => {
         try { localStorage.setItem('novel2card.llm', JSON.stringify({ baseUrl, apiKey, model })); } catch (_) { /* 忽略 */ }
@@ -434,166 +603,207 @@ window.__ModuleLoader__.load({
         } catch (e) { setError(e.message); }
       }, [taskId]);
 
-      const TAB_LABEL = { generate: '小说 → 卡', augment: '完善已有卡', 'image-card': '图片 → 卡' };
+      const TAB_META = [
+        { id: 'generate', icon: '✍️', label: '小说 → 卡' },
+        { id: 'augment', icon: '🧩', label: '完善已有卡' },
+        { id: 'image-card', icon: '🖼️', label: '图片 → 卡' },
+        { id: 'library', icon: '📚', label: '任务库' },
+      ];
 
-      return h('div', { className: 'n2c-root' },
-        h('div', { className: 'n2c-tabs' },
-          ['generate', 'augment', 'image-card'].map(t =>
-            h('div', {
-              key: t, className: 'n2c-tab', 'data-on': tab === t ? '1' : '0',
-              onClick: () => { if (!running) { setTab(t); setError(null); } },
-            }, TAB_LABEL[t]))),
+      const statusLabel = running ? '生成中'
+        : status === 'done' ? '已完成'
+          : status === 'error' ? '失败'
+            : status === 'cancelled' ? '已取消' : '待开始';
+      const statusTone = running ? 'run'
+        : status === 'done' ? 'ok'
+          : status === 'error' ? 'err'
+            : status === 'cancelled' ? 'warn' : 'idle';
 
-        // 接口配置（折叠，避免占满面板）
-        h('details', null,
-          h('summary', { className: 'n2c-hint' }, '模型接口设置'),
-          h('div', { className: 'n2c-col', style: { marginTop: 6 } },
+      /** 设置项：label + 控件 + 可选说明；wide 占满两列 */
+      const setting = (label, control, hint, wide) => h('div', {
+        className: wide ? 'n2c-col n2c-span2' : 'n2c-col',
+      },
+      h('span', { className: 'n2c-label' }, label),
+      control,
+      hint ? h('div', { className: 'n2c-hint' }, hint) : null);
+
+      const titleField = h(Field, { label: '角色卡名称（可选）' },
+        h('input', {
+          className: 'n2c-input', value: title, onChange: e => setTitle(e.target.value),
+          placeholder: '留空则用「DSH 生成的角色卡」',
+        }));
+
+      const inputBlock = tab === 'augment'
+        ? h(AugmentFields, {
+          cardRef, text, setText, instruction, setInstruction, strategy, setStrategy,
+          integrateCharacters, setIntegrateCharacters,
+        })
+        : tab === 'image-card'
+          ? h('div', { className: 'n2c-col' },
+            h(Field, { label: '图片（最多 60 张，超过 6 张自动分批）' },
+              h('input', { className: 'n2c-input', type: 'file', accept: 'image/*', multiple: true, ref: imgRef })))
+          : h('div', { className: 'n2c-col' },
+            h(Field, { label: '小说文本' },
+              h('textarea', {
+                className: 'n2c-textarea', value: text,
+                onChange: e => setText(e.target.value),
+                placeholder: '粘贴小说正文…（文件较大时建议用下面的 .txt 上传，可自动识别 GBK 等编码）',
+              })),
+            h(Field, { label: '或上传 .txt（支持 GBK / Big5，自动检测编码）' },
+              h('input', { className: 'n2c-input', type: 'file', accept: '.txt,text/plain', ref: novelRef })));
+
+      const settingsGrid = h('div', { className: 'n2c-form-grid' },
+        tab !== 'augment'
+          ? setting('生成档位',
+            h('select', {
+              className: 'n2c-select', value: detailLevel, onChange: e => setDetailLevel(e.target.value),
+            },
+            h('option', { value: 'basic' }, '基础版（默认，token 少）'),
+            h('option', { value: 'full' }, '完整版（更细，token 更多）')),
+            '完整版会写全字段、加长档案，成本更高')
+          : null,
+        tab !== 'image-card'
+          ? setting('章节范围',
+            h('input', {
+              className: 'n2c-input', value: chapterRange,
+              onChange: e => setChapterRange(e.target.value), placeholder: 'all / 1-10 / 1,3,5',
+            }), 'all = 全部章节')
+          : null,
+        tab === 'generate'
+          ? setting('剧情大纲',
+            h('select', {
+              className: 'n2c-select', value: plotOutline, onChange: e => setPlotOutline(e.target.value),
+            },
+            h('option', { value: 'auto' }, '跟随档位（完整版默认开）'),
+            h('option', { value: 'on' }, '开启（token 更多）'),
+            h('option', { value: 'off' }, '关闭')),
+            '逐段记录全部事件，供人设与事件条目参考')
+          : null,
+        tab !== 'augment'
+          ? setting('角色卡内容版本',
+            h('select', {
+              className: 'n2c-select', value: contentMode, onChange: e => setContentMode(e.target.value),
+            },
+            h('option', { value: 'restricted' }, '限制版（默认，回避成人）'),
+            h('option', { value: 'basic' }, '基础版（不刻意回避）'),
+            h('option', { value: 'adult' }, '成人版（详细描写）')),
+            '三档都只写成年角色；限制版由代码移除成人字段')
+          : null,
+        tab !== 'augment'
+          ? setting('角色卡格式',
+            h('select', {
+              className: 'n2c-select', value: cardFormat, onChange: e => setCardFormat(e.target.value),
+            },
+            h('option', { value: 'enhanced' }, '完整卡（默认，带美化与变量）'),
+            h('option', { value: 'plain' }, '普通卡（导入即用）')),
+            '完整卡含正文卡片、状态栏与 MVU；普通卡都不需要')
+          : null,
+      );
+
+      /** 接口与工具默认配置：折叠在设置卡片底部，不挤占主表单 */
+      const apiDetails = h('details', { className: 'n2c-details' },
+        h('summary', null, '模型接口设置（Base URL / API Key / 模型）'),
+        h('div', { className: 'n2c-col', style: { marginTop: 10, gap: 10 } },
+          h('div', { className: 'n2c-form-grid' },
             h(Field, { label: 'Base URL' }, h('input', {
               className: 'n2c-input', value: baseUrl, onChange: e => setBaseUrl(e.target.value),
               placeholder: 'https://api.deepseek.com/v1', spellCheck: false,
-            })),
-            h(Field, { label: 'API Key' }, h('input', {
-              className: 'n2c-input', type: 'password', value: apiKey,
-              onChange: e => setApiKey(e.target.value), placeholder: 'sk-...',
-              autoComplete: 'off', spellCheck: false,
             })),
             h(Field, { label: '模型' }, h('input', {
               className: 'n2c-input', value: model, onChange: e => setModel(e.target.value),
               placeholder: 'deepseek-flash', spellCheck: false,
             })),
-            h('div', { className: 'n2c-hint' },
-              '插件用你在这里填的接口，不读取 DSH 的模型配置（两者可能指向不同的服务商）。'),
-            h('div', { className: 'n2c-row', style: { alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
-              h('button', {
-                className: 'n2c-btn', type: 'button', disabled: savingToolConfig,
-                onClick: saveToolDefaults,
-              }, savingToolConfig ? '保存中…' : '保存为工具默认配置'),
-              h('span', {
-                className: 'n2c-hint',
-                text: toolConfig?.configured
-                  ? `工具默认：${toolConfig.model}${toolConfig.hasApiKey ? '（已存 Key）' : '（无 Key）'}`
-                  : 'DSH 聊天工具尚未配置接口',
-              })),
-            h('div', { className: 'n2c-hint' },
-              '保存后，DSH 聊天里可以直接说「用 novel2card_generate 把 D:\\书.txt 做成角色卡」——'
-              + '工具与这个面板走同一套生成流程，产物在同一个任务目录；'
-              + '工具也可以随时用 novel2card_list_results / novel2card_read_result 找回结果。'))),
+            h('div', { className: 'n2c-col n2c-span2' },
+              h('span', { className: 'n2c-label' }, 'API Key'),
+              h('input', {
+                className: 'n2c-input', type: 'password', value: apiKey,
+                onChange: e => setApiKey(e.target.value), placeholder: 'sk-...（本机服务可留空）',
+                autoComplete: 'off', spellCheck: false,
+              }))),
+          h('div', { className: 'n2c-hint' },
+            '插件用你在这里填的接口，不读取 DSH 的模型配置（两者可能指向不同的服务商）。'),
+          h('div', { className: 'n2c-row', style: { alignItems: 'center' } },
+            h('button', {
+              className: 'n2c-btn', type: 'button', disabled: savingToolConfig,
+              onClick: saveToolDefaults,
+            }, savingToolConfig ? '保存中…' : '保存为工具默认配置'),
+            h('span', {
+              className: 'n2c-hint',
+              text: toolConfig?.configured
+                ? `工具默认：${toolConfig.model}${toolConfig.hasApiKey ? '（已存 Key）' : '（无 Key）'}`
+                : 'DSH 聊天工具尚未配置接口',
+            })),
+          h('div', { className: 'n2c-hint' },
+            '保存后，DSH 聊天里可以直接说「用 novel2card_generate 把 D:\\书.txt 做成角色卡」——'
+            + '工具与这个面板走同一套生成流程，产物在同一个任务目录。')));
 
-        h(Field, { label: '角色卡名称（可选）' },
-          h('input', { className: 'n2c-input', value: title, onChange: e => setTitle(e.target.value) })),
+      const startButton = h('button', {
+        className: 'n2c-btn n2c-btn-primary', type: 'button',
+        disabled: running, onClick: start,
+      }, running ? '生成中…' : '开始生成');
 
-        // 按任务类型给对应输入
-        tab === 'augment'
-          ? h(AugmentFields, {
-            cardRef, text, setText, instruction, setInstruction, strategy, setStrategy,
-            integrateCharacters, setIntegrateCharacters,
-          })
-          : tab === 'image-card'
-            ? h('div', { className: 'n2c-col' },
-              h(Field, { label: '图片（最多 60 张，超过 6 张自动分批）' },
-                h('input', { className: 'n2c-input', type: 'file', accept: 'image/*', multiple: true, ref: imgRef })))
-            : h('div', { className: 'n2c-col' },
-              h(Field, { label: '小说文本' },
-                h('textarea', {
-                  className: 'n2c-textarea', value: text,
-                  onChange: e => setText(e.target.value),
-                  placeholder: '粘贴小说正文…（文件较大时建议用下面的 .txt 上传，可自动识别 GBK 等编码）',
-                })),
-              h(Field, { label: '或上传 .txt（支持 GBK / Big5，自动检测编码）' },
-                h('input', { className: 'n2c-input', type: 'file', accept: '.txt,text/plain', ref: novelRef }))),
+      const header = h('header', { className: 'n2c-header' },
+        h('div', { className: 'n2c-brand' },
+          h('div', { className: 'n2c-logo' }, '🃏'),
+          h('div', null,
+            h('div', { className: 'n2c-title' }, '角色卡生成器'),
+            h('div', { className: 'n2c-sub' }, '小说 / 图片 → SillyTavern 角色卡'))),
+        h('div', { className: 'n2c-header-actions' },
+          h('span', { className: 'n2c-badge', 'data-tone': statusTone }, statusLabel),
+          tab === 'library' ? null : startButton));
 
-        // 章节范围（生成 / 完善用）
-        tab !== 'image-card'
-          ? h(Field, { label: '章节范围（all / 1-10 / 1,3,5）' },
-            h('input', {
-              className: 'n2c-input', value: chapterRange,
-              onChange: e => setChapterRange(e.target.value), placeholder: 'all',
-            }))
-          : null,
+      const tabs = h('nav', { className: 'n2c-tabs' }, TAB_META.map(t => h('button', {
+        key: t.id,
+        className: 'n2c-tab',
+        'data-on': tab === t.id ? '1' : '0',
+        type: 'button',
+        disabled: running,
+        onClick: () => { if (!running) { setTab(t.id); setError(null); } },
+      },
+      h('span', { className: 'n2c-tab-icon' }, t.icon),
+      t.label)));
 
-        // 生成档位（图片任务与小说生成都支持；完善任务不用）
-        tab !== 'augment'
-          ? h(Field, { label: '生成档位' },
-            h('select', {
-              className: 'n2c-select', value: detailLevel, onChange: e => setDetailLevel(e.target.value),
-            },
-            h('option', { value: 'basic' }, '基础版（默认，token 少）'),
-            h('option', { value: 'full' }, '完整版（人物/世界观更细，token 更多）')))
-          : null,
+      const inputSection = h(Section, {
+        step: '01',
+        title: tab === 'augment' ? '已有卡与新剧情' : tab === 'image-card' ? '图片输入' : '小说输入',
+        sub: tab === 'generate' ? '粘贴正文或上传 .txt' : tab === 'augment' ? '上传原卡 + 新章节' : '选图后自动分批',
+      },
+      titleField,
+      inputBlock);
 
-        // 剧情大纲（仅「小说 → 卡」：逐段补充全部事件的连续叙事）
-        tab === 'generate'
-          ? h(Field, { label: '剧情大纲' },
-            h('select', {
-              className: 'n2c-select', value: plotOutline, onChange: e => setPlotOutline(e.target.value),
-            },
-            h('option', { value: 'auto' }, '跟随档位（完整版默认开启）'),
-            h('option', { value: 'on' }, '开启（逐段记录全部事件，token 更多）'),
-            h('option', { value: 'off' }, '关闭')))
-          : null,
+      const settingsSection = h(Section, {
+        step: '02',
+        title: '生成设置',
+        sub: '影响产物内容与 Token 成本',
+      },
+      settingsGrid,
+      apiDetails);
 
-        // 内容版本（限制版默认；完善任务不改卡性质，故不显示）
-        tab !== 'augment'
-          ? h(Field, { label: '角色卡内容版本' },
-            h('div', { className: 'n2c-col' },
-              h('select', {
-                className: 'n2c-select', value: contentMode, onChange: e => setContentMode(e.target.value),
-              },
-              h('option', { value: 'restricted' }, '限制版（默认，回避成人内容）'),
-              h('option', { value: 'basic' }, '基础版（不刻意回避成人内容）'),
-              h('option', { value: 'adult' }, '成人版（详细描写成人内容）')),
-              h('div', { className: 'n2c-hint' },
-                '三档都只写成年角色的性内容；限制版会由代码直接移除成人字段，'
-                + '基础版如实写但不额外展开，成人版写具体（配合完整档位还有字数下限）。')))
-          : null,
-
-        // 角色卡格式（普通卡无美化无变量；完善任务不改卡性质，故不显示）
-        tab !== 'augment'
-          ? h(Field, { label: '角色卡格式' },
-            h('div', { className: 'n2c-col' },
-              h('select', {
-                className: 'n2c-select', value: cardFormat, onChange: e => setCardFormat(e.target.value),
-              },
-              h('option', { value: 'enhanced' }, '完整卡（默认，含状态栏美化与变量树）'),
-              h('option', { value: 'plain' }, '普通卡（无美化、无变量，导入即用）')),
-              h('div', { className: 'n2c-hint' },
-                '普通卡不需要「酒馆助手」与「MVU」扩展；完整卡带正文卡片、状态面板与变量推进。')))
-          : null,
-
+      const statusCard = h(Section, {
+        step: '03',
+        title: '运行状态',
+        sub: taskId ? taskId : '',
+      },
+      h('div', { className: 'n2c-status-row' },
         h('div', { className: 'n2c-row' },
-          h('button', {
-            className: 'n2c-btn n2c-btn-primary', type: 'button',
-            disabled: running, onClick: start,
-          }, running ? '生成中…' : '开始'),
-          running ? h('button', { className: 'n2c-btn', type: 'button', onClick: cancel }, '中止') : null,
-          h('span', { className: 'n2c-hint' }, status === 'done' ? '✓ 已完成'
-            : status === 'error' ? '✗ 失败'
-              : status === 'cancelled' ? '已取消' : (running ? `${pct}%` : ''))),
+          h('span', { className: 'n2c-dot', 'data-tone': statusTone }),
+          h('strong', { className: 'n2c-status-text' }, statusLabel),
+          h('span', { className: 'n2c-hint' }, running ? `${pct}%` : '')),
+        running
+          ? h('button', { className: 'n2c-btn n2c-btn-sm', type: 'button', onClick: cancel }, '中止')
+          : null),
+      h('div', { className: 'n2c-bar' }, h('i', { style: { width: `${pct}%` } })),
+      error ? h('div', { className: 'n2c-err n2c-err-box' }, error) : null,
+      h('div', { className: 'n2c-log n2c-log-rail', ref: logRef },
+        logs.join('\n') || '（等待事件…）'));
 
-        h('div', { className: 'n2c-bar' }, h('i', { style: { width: `${pct}%` } })),
-
-        error ? h('div', { className: 'n2c-err' }, error) : null,
-        h('div', { className: 'n2c-log', ref: logRef }, logs.join('\n') || '（等待事件…）'),
-
-        /**
-         * 产物 + 文件位置。
-         *
-         * 用户要求：「插件上增加一个查看生成的角色卡的文件位置的功能」。
-         * 所以这里除了产物列表，还固定给出：
-         *   · 产物目录（绝对路径，可选中复制）
-         *   · 📂 打开目录
-         *   · 📄 定位角色卡（在文件管理器里选中 character_card.json）
-         *   · 复制路径 / 复制卡片路径
-         * 即使产物列表还没拉回来（outDir 已知），这块也要显示 ——
-         * 之前整块被 `artifacts.length` 挡着，任务刚建或刚重载时就没有入口。
-         */
-        (artifacts.length || outDir)
-          ? h('div', { className: 'n2c-card' },
-            artifacts.length ? h('div', { className: 'n2c-label' }, `产物（${artifacts.length}）`) : null,
+      const artifactsCard = (artifacts.length || outDir)
+        ? h(Section, { step: 'OUT', title: `产物（${artifacts.length}）`, sub: '下载 / 定位文件' },
+          h('div', { className: 'n2c-col', style: { gap: 6 } },
             artifacts.map((a) => {
               const dl = a.name === 'character_card.json'
                 ? h('a', {
-                  className: 'n2c-btn',
+                  className: 'n2c-btn n2c-btn-sm',
                   style: { textDecoration: 'none' },
                   href: `${API}/file?id=${encodeURIComponent(taskId)}&name=${encodeURIComponent(a.name)}`,
                   download: a.name,
@@ -603,65 +813,274 @@ window.__ModuleLoader__.load({
                 h('span', null, a.name),
                 h('span', { className: 'n2c-row' },
                   h('span', { className: 'n2c-hint' }, `${(a.size / 1024).toFixed(1)} KB`),
+                  a.name === 'character_card.json'
+                    ? h('button', {
+                      type: 'button', className: 'n2c-btn n2c-btn-sm',
+                      onClick: () => openCard(taskId),
+                    }, '查看角色卡')
+                    : null,
                   dl));
-            }),
-            // 产物目录：直接给出绝对路径 + 打开 / 定位 / 复制（省得去翻文件夹）
-            outDir
-              ? h('div', { className: 'n2c-col', style: { marginTop: 8, gap: 4 } },
-                h('div', { className: 'n2c-label' }, '角色卡文件位置'),
-                h('div', {
-                  className: 'n2c-hint',
-                  style: {
-                    fontFamily: 'ui-monospace,Consolas,monospace',
-                    fontSize: 11, wordBreak: 'break-all', userSelect: 'all',
-                  },
-                }, outDir),
-                h('div', { className: 'n2c-row', style: { gap: 6, flexWrap: 'wrap' } },
-                  h('button', {
-                    type: 'button', className: 'n2c-btn', onClick: openFolder,
-                  }, '📂 打开目录'),
-                  h('button', {
-                    type: 'button', className: 'n2c-btn', onClick: () => reveal(taskId, 'character_card.json'),
-                  }, '📄 定位角色卡'),
-                  h('button', {
-                    type: 'button', className: 'n2c-btn', onClick: copyPath,
-                  }, '复制路径'),
-                  h('button', {
-                    type: 'button', className: 'n2c-btn', onClick: copyCardPath,
-                  }, '复制卡片路径')))
-              : null)
-          : null,
-        /**
-         * 历史任务：每一行都能直接看/打开**那个任务**的文件位置。
-         *
-         * 原来这里只有标题和状态 —— 用户想找"上次那张卡在哪"就得先点开任务，
-         * 而插件重载后旧任务根本点不开（内存里没有 job 了）。
-         * 现在服务端按 taskId 在数据目录下定位，旧任务也能打开。
-         */
-        tasks.length > 1
-          ? h('details', null,
-            h('summary', { className: 'n2c-hint' }, `历史任务（${tasks.length}）`),
-            h('div', { className: 'n2c-col', style: { marginTop: 6 } },
-              tasks.slice(0, 20).map(t => h('div', {
-                key: t.taskId, className: 'n2c-file',
-                title: t.outDir || '（目录未知）',
-              },
-              h('span', { className: 'n2c-hint', style: { flex: 1 } }, `${t.title || '未命名'}`),
-              h('span', { className: 'n2c-pill' }, t.status),
+            })),
+          outDir
+            ? h('div', { className: 'n2c-col', style: { marginTop: 4, gap: 6 } },
+              h('div', { className: 'n2c-label' }, '角色卡文件位置'),
+              h('div', { className: 'n2c-path' }, outDir),
+              h('div', { className: 'n2c-row', style: { gap: 6 } },
+                h('button', { type: 'button', className: 'n2c-btn n2c-btn-sm', onClick: openFolder }, '📂 打开目录'),
+                h('button', {
+                  type: 'button', className: 'n2c-btn n2c-btn-sm',
+                  onClick: () => reveal(taskId, 'character_card.json'),
+                }, '📄 定位角色卡'),
+                h('button', { type: 'button', className: 'n2c-btn n2c-btn-sm', onClick: copyPath }, '复制路径'),
+                h('button', { type: 'button', className: 'n2c-btn n2c-btn-sm', onClick: copyCardPath }, '复制卡片路径')))
+            : null)
+        : null;
+
+      const historyCard = tasks.length > 1
+        ? h(Section, { step: 'HIST', title: `历史任务（${tasks.length}）`, sub: '最近 12 个' },
+          h('div', { className: 'n2c-col' },
+            tasks.slice(0, 12).map(t => h('div', {
+              key: t.taskId, className: 'n2c-task-row', title: t.outDir || '（目录未知）',
+            },
+            h('span', { className: 'n2c-task-title' }, t.title || '未命名'),
+            h('span', { className: 'n2c-pill' }, t.status),
+            h('span', { className: 'n2c-task-actions' },
               h('button', {
-                type: 'button', className: 'n2c-btn',
-                style: { padding: '1px 6px', fontSize: 11 },
-                disabled: !t.outDir,
-                onClick: () => reveal(t.taskId),
+                type: 'button', className: 'n2c-btn n2c-btn-sm',
+                disabled: !t.outDir, onClick: () => reveal(t.taskId),
               }, '📂'),
               h('button', {
-                type: 'button', className: 'n2c-btn',
-                style: { padding: '1px 6px', fontSize: 11 },
-                disabled: !t.outDir,
-                onClick: () => reveal(t.taskId, 'character_card.json'),
-              }, '📄')))))
-          : null,
-      );
+                type: 'button', className: 'n2c-btn n2c-btn-sm',
+                disabled: !t.outDir, onClick: () => reveal(t.taskId, 'character_card.json'),
+              }, '📄'),
+              h('button', {
+                type: 'button', className: 'n2c-btn n2c-btn-sm',
+                disabled: !t.outDir, onClick: () => openCard(t.taskId),
+              }, '👁'))))))
+        : null;
+
+      /** 任务库：列表 + 详情 + 文本产物预览（参考网页版「任务与产物 / 角色卡内容」） */
+      const fmtTime = (s) => {
+        if (!s) return '';
+        const d = new Date(s);
+        return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('zh-CN', {
+          month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+        });
+      };
+      const q = taskQuery.trim().toLowerCase();
+      const filteredTasks = tasks.filter(t => !q
+        || String(t.title || '').toLowerCase().includes(q)
+        || String(t.taskId || '').toLowerCase().includes(q));
+
+      const taskListItem = (t) => h('button', {
+        key: t.taskId,
+        type: 'button',
+        className: 'n2c-task-item',
+        'data-on': libraryTask?.taskId === t.taskId ? '1' : '0',
+        onClick: () => openLibraryTask(t.taskId),
+      },
+      h('div', { className: 'n2c-task-item-title' }, t.title || '未命名任务'),
+      h('div', { className: 'n2c-task-item-meta' },
+        h('span', { className: 'n2c-pill' }, t.status || 'unknown'),
+        t.hasCard ? h('span', { className: 'n2c-hint' }, '有卡') : null,
+        h('span', { className: 'n2c-hint' }, fmtTime(t.finishedAt || t.createdAt || t.startedAt) || t.taskId)));
+
+      const viewableArtifact = (name) => /\.(json|jsonl|md|txt|log|ya?ml)$/i.test(name)
+        || name === 'character_card.json';
+
+      const artifactRow = (a) => h('div', { key: a.name, className: 'n2c-file' },
+        h('span', null, a.name),
+        h('span', { className: 'n2c-row' },
+          h('span', { className: 'n2c-hint' }, `${(a.size / 1024).toFixed(1)} KB`),
+          viewableArtifact(a.name)
+            ? h('button', {
+              type: 'button', className: 'n2c-btn n2c-btn-sm',
+              onClick: () => openArtifact(libraryTask.taskId, a.name),
+            }, a.name === 'character_card.json' ? '查看角色卡' : '查看')
+            : null,
+          h('a', {
+            className: 'n2c-btn n2c-btn-sm',
+            style: { textDecoration: 'none' },
+            href: `${API}/file?id=${encodeURIComponent(libraryTask.taskId)}&name=${encodeURIComponent(a.name)}`,
+            download: a.name,
+          }, '下载')));
+
+      const libraryDetail = libraryLoading
+        ? h('div', { className: 'n2c-hint' }, '读取任务详情…')
+        : libraryError
+          ? h('div', { className: 'n2c-err n2c-err-box' }, libraryError)
+          : !libraryTask
+            ? h('div', { className: 'n2c-empty' }, '从左侧选一个任务，查看它的产物、日志与角色卡')
+            : h('div', { className: 'n2c-col', style: { gap: 10 } },
+              h('div', { className: 'n2c-row', style: { justifyContent: 'space-between' } },
+                h('div', { className: 'n2c-col', style: { gap: 2 } },
+                  h('div', { className: 'n2c-modal-title' }, libraryTask.title || '未命名任务'),
+                  h('div', { className: 'n2c-hint' },
+                    `${libraryTask.taskId} · ${libraryTask.status || 'unknown'}`)),
+                h('div', { className: 'n2c-row' },
+                  h('button', {
+                    type: 'button', className: 'n2c-btn n2c-btn-sm',
+                    onClick: () => reveal(libraryTask.taskId),
+                  }, '📂 打开目录'),
+                  h('button', {
+                    type: 'button', className: 'n2c-btn n2c-btn-sm',
+                    onClick: () => reveal(libraryTask.taskId, 'character_card.json'),
+                  }, '📄 定位卡'))),
+              (() => {
+                const c = libraryTask.meta?.counts || {};
+                const parts = [
+                  c.chars ? `${c.chars} 字` : '',
+                  c.chapters ? `${c.chapters} 章` : '',
+                  c.characters !== undefined ? `${c.characters} 人物` : '',
+                  c.worldbookEntries !== undefined ? `${c.worldbookEntries} 世界书` : '',
+                  c.events !== undefined ? `${c.events} 事件` : '',
+                ].filter(Boolean);
+                return parts.length
+                  ? h('div', { className: 'n2c-row' }, parts.map(p => h('span', { key: p, className: 'n2c-pill' }, p)))
+                  : null;
+              })(),
+              h('div', { className: 'n2c-label' }, `产物（${(libraryTask.artifacts || []).length}）`),
+              h('div', { className: 'n2c-col', style: { gap: 2 } },
+                (libraryTask.artifacts || []).map(artifactRow)),
+              h('div', { className: 'n2c-hint' },
+                '「查看」打开文本产物；角色卡用弹层预览。这里的任务来自磁盘，插件重载后旧任务也能打开。'));
+
+      const libraryView = h('div', { className: 'n2c-library' },
+        h('div', { className: 'n2c-library-list' },
+          h('div', { className: 'n2c-row' },
+            h('input', {
+              className: 'n2c-input', value: taskQuery,
+              onChange: e => setTaskQuery(e.target.value),
+              placeholder: '搜索标题 / 任务 ID…',
+            }),
+            h('button', {
+              type: 'button', className: 'n2c-btn n2c-btn-sm',
+              onClick: loadTasks,
+            }, '刷新')),
+          h('div', { className: 'n2c-task-list-scroll' },
+            filteredTasks.length
+              ? filteredTasks.map(taskListItem)
+              : h('div', { className: 'n2c-empty' },
+                tasks.length ? '没有匹配的任务' : '还没有任务'))),
+        h('div', { className: 'n2c-library-detail' }, libraryDetail));
+
+      const artifactModal = artifactView
+        ? h('div', {
+          className: 'n2c-modal-backdrop',
+          onClick: () => setArtifactView(null),
+        },
+        h('div', {
+          className: 'n2c-modal n2c-modal-wide',
+          onClick: e => e.stopPropagation(),
+        },
+        h('div', { className: 'n2c-modal-head' },
+          h('div', { className: 'n2c-col', style: { gap: 2 } },
+            h('div', { className: 'n2c-modal-title' }, artifactView.name),
+            h('div', { className: 'n2c-hint' }, artifactView.taskId)),
+          h('button', {
+            type: 'button', className: 'n2c-btn n2c-btn-sm',
+            onClick: () => setArtifactView(null),
+          }, '✕')),
+        h('pre', { className: 'n2c-artifact-pre' }, artifactView.text),
+        h('div', { className: 'n2c-row n2c-modal-actions' },
+          h('a', {
+            className: 'n2c-btn n2c-btn-primary n2c-btn-sm',
+            style: { textDecoration: 'none' },
+            href: `${API}/file?id=${encodeURIComponent(artifactView.taskId)}&name=${encodeURIComponent(artifactView.name)}`,
+            download: artifactView.name,
+          }, '下载文件'),
+          h('button', {
+            type: 'button', className: 'n2c-btn n2c-btn-sm',
+            onClick: () => setArtifactView(null),
+          }, '关闭'))))
+        : null;
+
+      /**
+       * 角色卡预览弹层。
+       *
+       * 只读展示：卡名 / 描述 / 性格 / 场景 / 开场白 / 世界书条目（折叠）。
+       * 数据来自 `/novel2card/card`，所以插件重载后的旧任务也能打开。
+       */
+      const cardModal = cardView
+        ? h('div', {
+          className: 'n2c-modal-backdrop',
+          onClick: closeCard,
+        },
+        h('div', {
+          className: 'n2c-modal',
+          onClick: e => e.stopPropagation(),
+        },
+        h('div', { className: 'n2c-modal-head' },
+          h('div', { className: 'n2c-col', style: { gap: 2 } },
+            h('div', { className: 'n2c-modal-title' },
+              cardView.card?.data?.name || cardView.card?.name || '角色卡预览'),
+            h('div', { className: 'n2c-hint' }, cardView.taskId)),
+          h('button', {
+            type: 'button', className: 'n2c-btn n2c-btn-sm', onClick: closeCard,
+          }, '✕')),
+
+        cardLoading
+          ? h('div', { className: 'n2c-hint' }, '正在读取 character_card.json…')
+          : cardError
+            ? h('div', { className: 'n2c-err n2c-err-box' }, cardError)
+            : cardView.card
+              ? (() => {
+                const d = cardView.card.data || cardView.card;
+                const entries = d.character_book?.entries || [];
+                const regexCount = d.extensions?.regex_scripts?.length || 0;
+                const field = (label, value) => value
+                  ? h('details', { className: 'n2c-preview-block' },
+                    h('summary', null, label),
+                    h('div', { className: 'n2c-preview-text' }, value))
+                  : null;
+                return h('div', { className: 'n2c-col', style: { gap: 8 } },
+                  h('div', { className: 'n2c-row n2c-preview-stats' },
+                    h('span', { className: 'n2c-pill' }, `世界书 ${entries.length}`),
+                    h('span', { className: 'n2c-pill' }, `正则 ${regexCount}`),
+                    d.character_version
+                      ? h('span', { className: 'n2c-pill' }, `版本 ${d.character_version}`)
+                      : null),
+                  field('描述', d.description),
+                  field('性格', d.personality),
+                  field('场景', d.scenario),
+                  field('开场白', d.first_mes),
+                  h('div', { className: 'n2c-label', style: { marginTop: 2 } },
+                    `世界书条目（${entries.length}）`),
+                  h('div', { className: 'n2c-col', style: { gap: 4 } },
+                    entries.map((en, i) => h('details', {
+                      key: `${en.comment || en.id || i}`,
+                      className: 'n2c-preview-block',
+                    },
+                    h('summary', null, en.comment || `条目 ${i + 1}`),
+                    h('div', { className: 'n2c-preview-text' }, en.content || '')))));
+              })()
+              : h('div', { className: 'n2c-hint' }, '没有可预览的角色卡'),
+
+        h('div', { className: 'n2c-row n2c-modal-actions' },
+          h('a', {
+            className: 'n2c-btn n2c-btn-primary n2c-btn-sm',
+            style: { textDecoration: 'none' },
+            href: `${API}/file?id=${encodeURIComponent(cardView.taskId)}&name=character_card.json`,
+            download: 'character_card.json',
+          }, '下载角色卡'),
+          h('button', {
+            type: 'button', className: 'n2c-btn n2c-btn-sm',
+            onClick: () => reveal(cardView.taskId, 'character_card.json'),
+          }, '📄 定位文件'),
+          h('button', { type: 'button', className: 'n2c-btn n2c-btn-sm', onClick: closeCard }, '关闭'))))
+        : null;
+
+      return h('div', { className: 'n2c-root' },
+        header,
+        tabs,
+        tab === 'library'
+          ? libraryView
+          : h('div', { className: 'n2c-layout' },
+            h('div', { className: 'n2c-main' }, inputSection, settingsSection),
+            h('aside', { className: 'n2c-rail' }, statusCard, artifactsCard, historyCard)),
+        cardModal,
+        artifactModal);
+
     }
 
     /**

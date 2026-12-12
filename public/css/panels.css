@@ -750,3 +750,56 @@ kbd {
 .sum-host { display: block; }
 .sum-host > .sum-card:first-child { margin-top: 10px; }
 .sum-host > .sum-card:last-child { margin-bottom: 2px; }
+
+/* ---------- 模态预览（角色卡 / 文本产物） ---------- */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 2000;
+  display: grid; place-items: center;
+  padding: 24px;
+  background: rgba(3, 6, 12, 0.62);
+  backdrop-filter: blur(4px);
+}
+.modal {
+  width: min(780px, 100%);
+  max-height: 86vh;
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 12px);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+  overflow: auto;
+}
+.modal.wide { width: min(960px, 100%); }
+.modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.modal-title { margin: 0; font-size: 16px; line-height: 1.4; }
+.modal-body { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.modal-actions {
+  display: flex; justify-content: flex-end; gap: 8px;
+  padding-top: 10px; border-top: 1px solid var(--border-soft);
+}
+.card-preview { display: flex; flex-direction: column; gap: 8px; }
+.card-preview .preview-block {
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--bg-soft);
+  padding: 7px 9px;
+}
+.card-preview .preview-block > summary {
+  cursor: pointer;
+  color: var(--text-dim);
+  font-size: 12px;
+  user-select: none;
+}
+.card-preview .preview-text {
+  margin: 6px 0 0;
+  max-height: 34vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--text);
+}

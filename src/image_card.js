@@ -29,7 +29,8 @@ import { parseDateParts } from './dates.js';
 import { generateStatusbar, THEMES } from './step75_statusbar.js';
 import { summarizeGenerate, renderSummaryMarkdown } from './summary.js';
 import { normalizeTier } from './tiers.js';
-import { normalizeContentMode, isRestrictedMode, stripAdultFieldsFromYaml, isExplicitMinorText } from './content_mode.js';
+import { normalizeContentMode, isRestrictedMode, stripAdultFieldsFromYaml } from './content_mode.js';
+import { isMinorNowText } from './age_policy.js';
 import { normalizeCardFormat, isPlainCard, makePlainCard } from './card_format.js';
 import { sliceAllForVision } from './image_slice.js';
 import {
@@ -1048,8 +1049,8 @@ export function renderWorldbookFromProfiles(profiles = [], { title = '' } = {}) 
 export function mergeSummaryCharacters(summaryChars = [], profiles = [], protagonistName = '', contentMode = 'general') {
   const usedProfiles = new Set();
   /** 普通版：渲染后统一删掉成人字段（prompt 已要求，但模型可能照写） */
-  /** 限制版删成人字段；任何版本里 age **明确写出 <18** 的角色也删（代码兜底） */
-  const gate = (yaml) => (isRestrictedMode(contentMode) || isExplicitMinorText(yaml)
+  /** 限制版删成人字段；任何版本里当前年龄明确 <18 的角色也删（代码兜底） */
+  const gate = (yaml) => (isRestrictedMode(contentMode) || isMinorNowText(yaml)
     ? stripAdultFieldsFromYaml(yaml) : yaml);
 
   /** 名字归一化：去「（图N）」、空白、标点、大小写 */

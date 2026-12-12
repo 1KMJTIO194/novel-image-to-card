@@ -38,6 +38,7 @@ import { normalizeDetailLevel, detailPreset, withDetailRules, isFull } from './d
 import {
   normalizeContentMode, withContentRules, applyContentModeToCharItem, describeContentMode,
 } from './content_mode.js';
+import { buildAgeNote } from './age_policy.js';
 import { normalizeCardFormat, isPlainCard, makePlainCard, describeCardFormat } from './card_format.js';
 import { resolveDateYears, formatDate, parseChainedTime, dateTriggerToken, compareDateParts } from './dates.js';
 
@@ -1428,6 +1429,21 @@ export async function runPipeline(config, send) {
   }
   log('Step 5', `世界观 ${worldbookItems.length} / 人物 ${charItems.length}`);
 
+  /**
+   * 事件条目的版本规则。
+   *
+   * 与人物档案不同：事件条目可能同时涉及成年人与未成年角色，所以成人版不能
+   * 一刀切“写具体”，必须把年龄核对结果一起告诉模型：
+   *   · 只有**当前年龄明确成年**的事件才允许写情欲细节
+   *   · 未成年 / 年龄不明一律只写结果
+   *   · 当前成年但有过未成年阶段的角色：只写当前成年状态
+   */
+  const adultEventNote = contentMode === 'adult' ? buildAgeNote(charItems) : '';
+  const promptEvent = withContentRules(S.STEP_5_EVENT, contentMode, 'event', { adultNote: adultEventNote });
+  const promptEventSynopsis = withContentRules(
+    S.STEP_5_EVENT_WITH_SYNOPSIS, contentMode, 'event', { adultNote: adultEventNote },
+  );
+
   // ---------- Step 5.5 事件条目（起因/经过/结果/影响/干预分支）----------
   // 事件条目原来的正文只有「时间 + 原著 + 压力」三行，玩家看不出前因后果。
   // 这里单独再调一次，把 Step 2 抽到的事件补成完整条目。
@@ -1460,6 +1476,9 @@ export async function runPipeline(config, send) {
       chapter: e.chapter || '',
       pressure: e.pressure || 'buffer',
       canon: e.canon || '',
+      // 事件条目规则要核对“参与者是否全员成年”，年龄清单在 prompt 末尾单独给
+      participants: Array.isArray(e.participants) ? e.participants : [],
+      location: e.location || '',
       interventions: e.interventions || [],
     }));
     const byName = new Map();
@@ -1507,7 +1526,7 @@ export async function runPipeline(config, send) {
               ? `\n\n本段剧情大纲（参考；据此写事件正文，不要照抄）：\n${segPlot.text.slice(0, 2000)}`
               : '';
             const raw = await llm.chatJSON(
-              S.STEP_5_EVENT,
+              promptEvent,
               `事件清单：\n${JSON.stringify(payloadOf(seg.events), null, 2)}${plotBlock}`
               + `\n\n原文节选（${seg.label}）：\n${seg.text}`,
               'step5',
@@ -1523,7 +1542,7 @@ export async function runPipeline(config, send) {
           try {
             const excerpt = fallbackExcerpt(chunks, grouped.unmatched.map(e => e.chapter), worldProbeChars);
             const raw = await llm.chatJSON(
-              S.STEP_5_EVENT,
+              promptEvent,
               `事件清单：\n${JSON.stringify(payloadOf(grouped.unmatched), null, 2)}`
               + (plotRefAll ? `\n\n剧情大纲（参考；不要照抄）：\n${plotRefAll}` : '')
               + `\n\n原文节选：\n${excerpt}`,
@@ -1572,7 +1591,7 @@ export async function runPipeline(config, send) {
          */
         const merged = mergeSynopsisCalls !== false;
         const raw = await llm.chatJSON(
-          merged ? S.STEP_5_EVENT_WITH_SYNOPSIS : S.STEP_5_EVENT,
+          merged ? promptEventSynopsis : promptEvent,
           `事件清单：\n${JSON.stringify(payloadOf(events), null, 2)}`
           + (plotRefAll ? `\n\n剧情大纲（参考；不要照抄）：\n${plotRefAll}` : '')
           + `\n\n原文节选：\n${excerpt}`,

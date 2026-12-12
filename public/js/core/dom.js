@@ -223,6 +223,27 @@ export function download(url, filename) {
 }
 
 /** 简单防抖 */
+export function openModal({ title = '', body = null, actions = [], wide = false } = {}) {
+  const backdrop = el('div', { class: 'modal-backdrop' });
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  const close = () => {
+    try { backdrop.remove(); } catch (_) { /* 已移除 */ }
+    document.removeEventListener('keydown', onKey);
+  };
+  const modal = el('div', { class: `modal${wide ? ' wide' : ''}` },
+    el('div', { class: 'modal-head' },
+      el('h3', { class: 'modal-title', text: title }),
+      el('button', { class: 'btn sm ghost', type: 'button', text: '✕', onclick: close })),
+    el('div', { class: 'modal-body' }, body),
+    actions.length ? el('div', { class: 'modal-actions' }, actions) : null,
+  );
+  backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+  backdrop.appendChild(modal);
+  document.body.appendChild(backdrop);
+  document.addEventListener('keydown', onKey);
+  return { close, modal };
+}
+
 export function debounce(fn, wait = 250) {
   let timer;
   return (...args) => {

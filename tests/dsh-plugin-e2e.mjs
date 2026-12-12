@@ -354,6 +354,9 @@ console.log('\n【5】HTTP 端到端：小说 → 角色卡');
   ok('产出了 meta.json', names.includes('meta.json'), JSON.stringify(names));
   ok('产出了 README.md', names.includes('README.md'), JSON.stringify(names));
   ok('产物列表带字节数', (st2.artifacts || []).every(a => typeof a.size === 'number'));
+  ok('/task 详情带 meta（任务库显示标题/统计用）',
+    st2.meta?.title === '云京旧案' && !!st2.meta?.counts,
+    JSON.stringify(st2.meta?.counts).slice(0, 100));
 
   // 下载角色卡并校验结构
   const dl = await fetch(`${BASE}/novel2card/file?id=${taskId}&name=character_card.json`);
@@ -373,6 +376,14 @@ console.log('\n【5】HTTP 端到端：小说 → 角色卡');
     card.description === card.data?.description,
     `${String(card.description).slice(0, 20)} vs ${String(card.data?.description).slice(0, 20)}`);
 
+  // 面板内预览接口：返回解析后的角色卡（不依赖内存 job，按 taskId 从磁盘读）
+  const pvRes = await fetch(`${BASE}/novel2card/card?id=${taskId}`);
+  const pv = await pvRes.json();
+  ok('/card 返回可预览的角色卡 JSON',
+    pvRes.status === 200 && pv.card?.data?.name === '云京旧案'
+    && Array.isArray(pv.card?.data?.character_book?.entries),
+    `HTTP ${pvRes.status} / ${JSON.stringify(Object.keys(pv || {}))}`);
+
   // 目录穿越必须被拒
   const esc = await fetch(`${BASE}/novel2card/file?id=${taskId}&name=${encodeURIComponent('../../../etc/passwd')}`);
   ok('目录穿越被拒', esc.status === 404 || esc.status === 500, String(esc.status));
@@ -388,6 +399,10 @@ console.log('\n【5】HTTP 端到端：小说 → 角色卡');
   ok('列表里状态为 done',
     (list.tasks || []).find(t => t.taskId === taskId)?.status === 'done',
     String((list.tasks || []).find(t => t.taskId === taskId)?.status));
+  ok('任务列表带 hasCard / outDir（任务库没生成时可浏览）',
+    (list.tasks || []).find(t => t.taskId === taskId)?.hasCard === true
+    && !!(list.tasks || []).find(t => t.taskId === taskId)?.outDir,
+    JSON.stringify((list.tasks || []).find(t => t.taskId === taskId)).slice(0, 160));
 
   // 重复订阅已完成任务：应立即收尾而不是挂住
   const again = await collectStream(taskId, 8000);

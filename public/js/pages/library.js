@@ -1,10 +1,62 @@
 /** 任务与产物页：历史列表 + 详情（日志 / 产物 / README） */
 
-import { el, clear, fmtRelative, fmtDate, fmtDuration, truncate, download, field } from '../core/dom.js';
+import { el, clear, fmtRelative, fmtDate, fmtDuration, truncate, download, field, openModal } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { state, toast, emit } from '../core/store.js';
 import { navigate } from '../core/router.js';
 import { createSummaryBlock } from '../core/summary-view.js';
+
+/**
+ * 「查看角色卡」：在任务详情页直接弹层展示。
+ *
+ * 与 DSH 插件里的预览一致：卡名 / 描述 / 性格 / 场景 / 开场白 / 世界书条目，
+ * 不跳页、不先下载。数据走已有的 `api.file`（只读 character_card.json）。
+ */
+async function openTaskCardPreview(taskId) {
+  try {
+    const r = await api.file(taskId, 'character_card.json');
+    if (!r?.content) throw new Error('读不到 character_card.json');
+    let card;
+    try { card = JSON.parse(r.content); } catch { throw new Error('character_card.json 不是合法 JSON'); }
+    const d = card.data || card || {};
+    const entries = Array.isArray(d.character_book?.entries) ? d.character_book.entries : [];
+    const block = (label, value) => value
+      ? el('details', { class: 'preview-block' },
+        el('summary', { text: label }),
+        el('pre', { class: 'preview-text', text: String(value) }))
+      : null;
+
+    const body = el('div', { class: 'card-preview' },
+      el('div', { class: 'row' },
+        el('span', { class: 'tag', text: `世界书 ${entries.length}` }),
+        el('span', { class: 'tag', text: `正则 ${d.extensions?.regex_scripts?.length || 0}` }),
+        d.character_version ? el('span', { class: 'tag', text: `版本 ${d.character_version}` }) : null),
+      block('描述', d.description),
+      block('性格', d.personality),
+      block('场景', d.scenario),
+      block('开场白', d.first_mes),
+      el('div', { class: 'card-head' }, el('h3', { text: `世界书条目（${entries.length}）` })),
+      entries.map((en, i) => el('details', { class: 'preview-block' },
+        el('summary', { text: en.comment || `条目 ${i + 1}` }),
+        el('pre', { class: 'preview-text', text: String(en.content || '') }))),
+    );
+
+    const ui = openModal({
+      title: d.name || '角色卡预览',
+      body,
+      wide: true,
+      actions: [
+        el('button', {
+          class: 'btn primary sm', type: 'button', text: '下载角色卡',
+          onclick: () => download(api.downloadUrl(taskId, 'character_card.json'), 'character_card.json'),
+        }),
+        el('button', { class: 'btn sm', type: 'button', text: '关闭', onclick: () => ui.close() }),
+      ],
+    });
+  } catch (e) {
+    toast(`查看角色卡失败：${e.message}`, 'error');
+  }
+}
 
 export async function renderLibrary(mount, params) {
   const page = el('div', { class: 'page wide' });
@@ -216,6 +268,14 @@ export async function renderLibrary(mount, params) {
               await loadTasks();
             } catch (e) { toast(e.message, 'error'); }
           },
+        }),
+        el('button', {
+          class: 'btn sm', type: 'button', text: '👁 查看角色卡',
+          disabled: !info.files.includes('character_card.json'),
+          title: info.files.includes('character_card.json')
+            ? '在弹层里预览角色卡内容（描述 / 性格 / 开场白 / 世界书）'
+            : '这个任务还没有 character_card.json',
+          onclick: () => openTaskCardPreview(taskId),
         }),
       ),
     );

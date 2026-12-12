@@ -120,6 +120,24 @@ const fixtures = {
     warnings: [],
   },
   'README.md': '# 导入说明\n\n## 导入步骤\n\n### 1. 导入世界书（A 包）\nST → 世界书 → 导入',
+  'character_card.json': {
+    spec: 'chara_card_v3',
+    data: {
+      name: '林昭',
+      description: '云京旧案的主角。',
+      personality: '谨慎、执拗。',
+      scenario: '初入云京。',
+      first_mes: '城门口人来人往。',
+      character_version: '1.0',
+      extensions: { regex_scripts: [{ id: 'regex_body_beautify' }] },
+      character_book: {
+        entries: [
+          { comment: '[character] 林昭', content: 'name: 林昭\nappearance: |\n  黑发' },
+          { comment: '[event] 开篇入城', content: '【事件·开篇入城】' },
+        ],
+      },
+    },
+  },
 };
 
 const TASKS = [
@@ -250,7 +268,30 @@ async function main() {
     ok(`${label}：${sel} 渲染出元素`, n > 0 && !text.includes('页面渲染失败'), `n=${n}`);
   }
 
-  console.log('\n【C2】图片生成角色卡页的关键控件');
+  console.log('\n【C2】任务与产物：查看角色卡弹层');
+  {
+    window.location.hash = '#/library?task=task_1001';
+    await new Promise(r => setTimeout(r, 200));
+    const page = window.document.querySelector('#page');
+    const viewBtn = [...page.querySelectorAll('button')].find(b => /查看角色卡/.test(b.textContent));
+    ok('任务详情有「查看角色卡」按钮且可用', !!viewBtn && !viewBtn.disabled,
+      viewBtn ? String(viewBtn.textContent) : '(没有)');
+    if (viewBtn) {
+      viewBtn.click();
+      await new Promise(r => setTimeout(r, 150));
+      const backdrop = window.document.querySelector('.modal-backdrop');
+      ok('点击后弹出角色卡预览层', !!backdrop);
+      ok('预览含卡名与世界书条目', !!backdrop && /林昭/.test(backdrop.textContent)
+        && /世界书条目/.test(backdrop.textContent), backdrop ? backdrop.textContent.slice(0, 80) : '');
+      const closeBtn = [...(backdrop?.querySelectorAll('button') || [])]
+        .find(b => /关闭/.test(b.textContent));
+      closeBtn?.click();
+      await new Promise(r => setTimeout(r, 60));
+      ok('预览层可关闭', !window.document.querySelector('.modal-backdrop'));
+    }
+  }
+
+  console.log('\n【C3】图片生成角色卡页的关键控件');
   {
     window.location.hash = '#/image-card';
     await new Promise(r => setTimeout(r, 200));

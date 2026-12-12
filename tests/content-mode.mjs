@@ -124,6 +124,37 @@ console.log('\n【3】prompt 规则：限制版禁止、基础版如实写、成
   ok('成人版要求按三项写私处', /乳房/.test(adult) && /小穴/.test(adult) && /肛门/.test(adult), '');
   ok('成人版禁止凭空编造', /不要凭空编造/.test(adult), '');
   ok('成人版要求写具体', /写具体/.test(adult), '');
+  ok('成人版：动笔前先找出原文情欲点',
+    /情欲点/.test(adult) && /动笔前先找出原文的/.test(adult), '');
+  ok('成人版：未提及时参考原文已有内容补充并标（推断）',
+    /参考原文已有内容/.test(adult) && /（推断）/.test(adult) && /不得新增/.test(adult), '');
+  ok('成人事件：先找情欲点并围绕它写细',
+    /情欲点/.test(C.EVENT_ADULT_RULE) && /围绕这些情欲点展开/.test(C.EVENT_ADULT_RULE), '');
+  ok('成人事件：原文没有写性场景就不编造',
+    /原文没有明确写性场景/.test(C.EVENT_ADULT_RULE) && /不要编造/.test(C.EVENT_ADULT_RULE), '');
+
+  // 事件条目：三档都要有自己的规则（旧实现只给人物档案加规则）
+  const evRestricted = C.withContentRules('P', 'restricted', 'event');
+  const evBasic = C.withContentRules('P', 'basic', 'event');
+  const evAdult = C.withContentRules('P', 'adult', 'event', { adultNote: '【年龄核对】明确成年：甲；未成年：乙' });
+  ok('限制版：事件条目也回避性描写',
+    /事件条目/.test(evRestricted) && /不要写性描写/.test(evRestricted), '');
+  ok('基础版：事件条目如实写、不额外加码',
+    /事件条目/.test(evBasic) && /如实写/.test(evBasic) && /不要额外加码/.test(evBasic), '');
+  ok('成人版：情欲事件只在全员明确成年时写具体',
+    /情欲事件/.test(evAdult) && /所有参与者都是明确成年人/.test(evAdult), '');
+  ok('成人版：未成年/年龄不明只写结果', /未成年或年龄不明/.test(evAdult), '');
+  ok('成人版：年龄核对结果注入事件 prompt', /【年龄核对】/.test(evAdult), '');
+  ok('事件规则不串到人物档案', !/情欲事件/.test(adult), '');
+
+  // 年龄提示词文案集中到 age_policy_text.js（逻辑在 age_policy.js，文案在附属文件）
+  const ageTextSrc = await readFile(path.join(ROOT, 'src/age_policy_text.js'), 'utf-8');
+  const cmSrc = await readFile(path.join(ROOT, 'src/content_mode.js'), 'utf-8');
+  ok('年龄文案集中在 age_policy_text.js',
+    /onlyAdultsLine/.test(ageTextSrc) && /eventMinorSkip/.test(ageTextSrc)
+    && /describeAdult/.test(ageTextSrc), '');
+  ok('content_mode 只引用 AGE_PROMPT，不再硬编码年龄限制句',
+    /AGE_PROMPT\./.test(cmSrc) && !/仍然遵守上面的年龄底线/.test(cmSrc), '');
 
   // 年龄底线：三档都有（收紧成"只拦明确未成年 + 不许模糊年龄"）
   ok('三档都有年龄底线', /年龄底线/.test(restricted) && /年龄底线/.test(basic) && /年龄底线/.test(adult), '');
@@ -173,6 +204,37 @@ console.log('\n【3c】年龄判定收紧：只拦明确未成年，且不许模
 {
   ok('parseAgeValue：数字+岁', C.parseAgeValue('16岁') === 16 && C.parseAgeValue('20 岁') === 20, '');
   ok('parseAgeValue：带补充说明也能取数', C.parseAgeValue('16岁（原文明确）') === 16, '');
+  ok('parseAgeValue：年龄区间取最小值（16-18岁 → 16，不能当 18 放行）',
+    C.parseAgeValue('约16-18岁（推断）') === 16 && C.parseAgeValue('13～15岁') === 13, '');
+  ok('parseAgeValue：中文年龄区间取最小值', C.parseAgeValue('十六至十八岁') === 16, '');
+  ok('parseAgeValue：未满18按未成年处理', C.parseAgeValue('未满18岁') < 18, '');
+  ok('parseAgeValue：带年份/身高不误判', C.parseAgeValue('1960年') === null && C.parseAgeValue('160cm') === null, '');
+
+  // 快照式 → 当前年龄策略：解决“初登场未成年、后段成年”的一刀切
+  const adultWithPast = C.parseAgeProfile('18岁（初登场16岁）');
+  ok('当前 18、历史 16 → adultNow=true / transition=true',
+    adultWithPast.adultNow === true && adultWithPast.transition === true
+    && adultWithPast.currentAge === 18 && adultWithPast.minAge === 16, JSON.stringify(adultWithPast));
+  const minorThenAdult = C.parseAgeProfile('16岁（后段18岁）');
+  ok('当前 16、后段 18 → adultNow=false（仍按未成年拦）',
+    minorThenAdult.adultNow === false && minorThenAdult.transition === true, JSON.stringify(minorThenAdult));
+  const ambiguousRange = C.parseAgeProfile('约16-18岁（推断）');
+  ok('16-18 区间 → 当前按 16，adultNow=false',
+    ambiguousRange.adultNow === false && ambiguousRange.currentAge === 16, JSON.stringify(ambiguousRange));
+
+  const adultPastYaml = 'name: 甲\nage: 18岁（初登场16岁）\nerotic_abilities: |\n  有依据的内容\n私处细节描写: |\n  有依据的内容\n';
+  const transitionYaml = 'name: 甲\nage: 16岁（后段18岁）\nerotic_abilities: |\n  x\n私处细节描写: |\n  y\n';
+  ok('成人版 + 当前18/历史16 → 保留字段（不因历史未成年误伤）',
+    /erotic_abilities/.test(C.applyContentModeToCharItem({ content_yaml: adultPastYaml }, 'adult').content_yaml), '');
+  ok('成人版 + 当前16/后段18 → 仍删除（当前未成年）',
+    !/erotic_abilities/.test(C.applyContentModeToCharItem({ content_yaml: transitionYaml }, 'adult').content_yaml), '');
+  const note = C.buildAgeNote([
+    { name: '成年甲', content: adultPastYaml },
+    { name: '未成年乙', content: 'name: 乙\nage: 14岁\n' },
+  ]);
+  ok('年龄核对清单区分当前成年/未成年，并提示历史未成年',
+    /明确成年：成年甲/.test(note) && /未成年\/年龄不明：未成年乙/.test(note)
+    && /不写未成年时期/.test(note), note);
   ok('parseAgeValue：中文数字', C.parseAgeValue('十六岁') === 16 && C.parseAgeValue('二十岁') === 20,
     `${C.parseAgeValue('十六岁')}/${C.parseAgeValue('二十岁')}`);
   ok('parseAgeValue：未提及/未知/不适用 → null',
@@ -184,6 +246,8 @@ console.log('\n【3c】年龄判定收紧：只拦明确未成年，且不许模
   const minorYaml = 'name: 甲\nage: 十六岁\nappearance: |\n  少女\nerotic_abilities: |\n  x\n私处细节描写: |\n  y\n';
   const adultYaml = 'name: 甲\nage: 二十岁\nappearance: |\n  少女\nerotic_abilities: |\n  x\n私处细节描写: |\n  y\n';
   ok('isExplicitMinorText：明确 16 岁 → true', C.isExplicitMinorText(minorYaml) === true, '');
+  ok('isExplicitMinorText：16-18 岁区间 → true（取最小年龄）',
+    C.isExplicitMinorText('name: 甲\nage: 约16-18岁（推断）\n') === true, '');
   ok('isExplicitMinorText：明确 20 岁 → false', C.isExplicitMinorText(adultYaml) === false, '');
   ok('isExplicitMinorText：没写年龄 → false（不误伤）',
     C.isExplicitMinorText('name: 甲\nappearance: |\n  少女\n') === false, '');

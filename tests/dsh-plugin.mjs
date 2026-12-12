@@ -321,6 +321,31 @@ console.log('\n【4b】查看角色卡文件位置（面板入口 + 服务端定
   ok('产物区块不再被 artifacts.length 挡死（outDir 已知就显示）',
     /\(artifacts\.length \|\| outDir\)/.test(clientSrc), '');
 
+  // 界面重排：顶部品牌/状态/主操作 + 左右两栏（主表单 / 运行侧栏）
+  ok('顶部有品牌区与状态徽标', /n2c-header/.test(clientSrc) && /n2c-badge/.test(clientSrc), '');
+  ok('主操作「开始生成」在顶部', /开始生成/.test(clientSrc), '');
+  ok('左右两栏布局：主表单 + 运行侧栏', /n2c-layout/.test(clientSrc) && /n2c-rail/.test(clientSrc), '');
+  ok('分区卡片与右侧日志', /n2c-section/.test(clientSrc) && /n2c-log-rail/.test(clientSrc), '');
+  ok('历史任务用紧凑行（n2c-task-row）', /n2c-task-row/.test(clientSrc), '');
+
+  // 角色卡预览：面板内直接看卡名/描述/世界书，不必先下载
+  ok('面板有「查看角色卡」入口', /查看角色卡/.test(clientSrc), '');
+  ok('预览走宿主 /novel2card/card 接口（按 taskId 读磁盘，旧任务也能看）',
+    /novel2card\/card/.test(hostSrc) && /\/card\?id=/.test(clientSrc), '');
+  ok('预览弹层含卡字段与世界书条目', /n2c-modal/.test(clientSrc)
+    && /character_book/.test(clientSrc) && /n2c-preview-text/.test(clientSrc), '');
+  ok('旧任务也能下载（/file 不再依赖内存 job）',
+    /getJob\(taskId\)\?\.outDir \|\| resolveTaskDir\(taskId\)/.test(hostSrc), '');
+
+  // 任务库：不生成也能浏览历史任务 / 文本产物 / 角色卡
+  ok('有第四个「任务库」页签', /id: 'library'/.test(clientSrc) && /任务库/.test(clientSrc), '');
+  ok('任务库布局与列表（n2c-library / n2c-task-item）',
+    /n2c-library/.test(clientSrc) && /n2c-task-item/.test(clientSrc), '');
+  ok('任务库详情走 /task 与 /file（不依赖当前任务状态）',
+    /\/task\?id=/.test(clientSrc) && /openArtifact/.test(clientSrc) && /\/file\?id=/.test(clientSrc), '');
+  ok('宿主 /tasks 会扫描磁盘历史任务', /scanDiskTasks/.test(hostSrc), '');
+  ok('/task 对旧任务回落到磁盘目录', /job\?\.outDir \|\| resolveTaskDir\(taskId\)/.test(hostSrc), '');
+
   // ② 服务端（路径规则已抽到 lib/task_paths.js，HTTP 面与 Agent 工具共用）
   const pathsSrc = await readFile(path.join(DSH, 'lib/task_paths.js'), 'utf-8');
   ok('服务端有 taskId → 目录的解析入口（走共享实现）',

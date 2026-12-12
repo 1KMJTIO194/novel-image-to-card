@@ -21,6 +21,14 @@
  *
  * 兼容：旧值 `general` / `普通版` 一律映射为 `restricted`（历史前端/脚本仍在传）。
  */
+import { ADULT_BASELINE_RULE, isMinorNowText } from './age_policy.js';
+import { AGE_PROMPT } from './age_policy_text.js';
+
+// 年龄相关的解析/判定全部收敛到 age_policy.js；这里只做兼容导出，旧调用方不用改。
+export {
+  ADULT_BASELINE_RULE, parseAgeValue, parseAgeFromYaml, parseAgeProfile, parseAgeProfileFromYaml,
+  isExplicitMinorText, isAdultNowText, isMinorNowText, buildAgeNote,
+} from './age_policy.js';
 
 /** 合法版本（顺序即 UI 展示顺序） */
 export const CONTENT_MODES = ['restricted', 'basic', 'adult'];
@@ -52,30 +60,6 @@ export function isRestrictedMode(mode) {
 export const ADULT_FIELD_KEYS = ['erotic_abilities', '私处细节描写'];
 
 /**
- * 三档都要遵守的底线：性内容只写给**明确成年**的角色。
- *
- * ⚠️ 这一条曾经写得太宽（"显示**或暗示**未成年"），导致两类误伤（用户实测反馈）：
- *   ① 原文写明 20+ 岁、只是"少女/童颜/身材娇小"的角色，被模型当成未成年 → 成人字段「不适用」；
- *   ② 模型为了规避规则，把真实年龄**模糊化**（写成「18岁」「年龄未知」「不适用」）。
- *
- * 现在收紧为：**只有明确写出未满 18 岁才触发**；明确成年的角色必须正常写，
- * 并且 age 字段必须忠于原文（不许为了规避规则改写/模糊）。
- * 同时代码层再兜一道（`applyContentModeToCharItem` / 图片装配），
- * 明确数字 <18 时直接删掉成人字段 —— 不只靠模型自觉。
- */
-export const ADULT_BASELINE_RULE = [
-  '',
-  '【年龄底线：只拦明确未成年】',
-  '- **只有原文/资料明确写出**角色未满 18 岁（如「十六岁」「15 岁」「未成年」「初中生」），',
-  '  才不写该角色的性/露骨内容，成人字段写「不适用」。',
-  '- 原文明确成年（具体年龄 ≥18、已婚、成年、长辈等）→ **正常写**成人内容；',
-  '  不要因为「少女」「童颜」「看起来年轻」「身材娇小」这类描写而回避、淡化或打折扣。',
-  '- `age` 字段必须**忠于原文**：原文给了年龄就照写；没写就按模板规则给推断值并标「（推断）」。',
-  '  **禁止**为了规避年龄规则改写年龄、把成年角色写成未成年，或把 age 写成「不适用 / 年龄未知」来模糊年龄。',
-  '- 原文没写年龄、也无法从身份/设定判断是否成年时：不写具体性内容（成人字段「未提及」），不要编造。',
-].join('\n');
-
-/**
  * 限制版：明确不写成人内容（GENERAL_MODE_RULE 是历史名字，保留兼容）。
  */
 export const RESTRICTED_MODE_RULE = [
@@ -101,19 +85,66 @@ export const BASIC_MODE_RULE = [
   '- 按原文/资料**如实写**：原文有性/露骨内容时正常写出来，不必刻意回避或淡化。',
   '- 但**不要额外加码**：不要求展开细节、不要求补写资料没提到的性设定（想要详细描写请选成人版）。',
   '- `erotic_abilities` / `私处细节描写`：原文有依据时可以写；没有依据就写「未提及」，不要编造。',
-  '- 只写**成年角色**的性内容（见下方年龄底线）。',
+  AGE_PROMPT.onlyAdultsLine,
 ].join('\n');
 
-/** 成人版：把成人字段写具体（但仍受事实与年龄底线约束） */
+/** 成人版：先理解原文情欲点，再围绕它写细 */
 export const ADULT_MODE_RULE = [
   '',
   '【本卡为成人版（完整包含成人内容）】',
-  '- `erotic_abilities`：写清性方面的特殊设定、敏感点、癖好与边界，写具体，不要用含糊词。',
+  '- 动笔前先找出原文的**情欲点**：明确写出的性场景、身体描写、敏感反应、癖好/边界线索。',
+  '- `erotic_abilities`：围绕这些情欲点写清**敏感点**（部位 + 被怎么刺激 + 角色当时的反应）、',
+  '  癖好与边界、特殊体质或功法对性事的影响，写具体，不要用含糊词。',
   '- `私处细节描写`：按「乳房 / 小穴 / 肛门」三项分别描写；只写资料能支持的，',
   '  资料没写到的部位写「未提及」，**不要凭空编造**。',
+  '- `erotic_abilities` / `私处细节描写` 若原文写「未提及」：**参考原文已有内容**',
+  '  （外貌、体型、体质、性格、关系、经历、反应）进行补充，并在补充处标「（推断）」；',
+  '  不得新增原文没有的性行为、性伴侣、性经历或癖好。',
   '- `preferences` 可以包含性偏好，与日常喜好分开写。',
   '- 描写要具体、有细节，但不要写与角色设定冲突的内容。',
-  '- 仍然遵守上面的年龄底线：未成年角色不写成人内容。',
+  AGE_PROMPT.minorNoAdultLine,
+].join('\n');
+
+/**
+ * 事件条目规则：限制版 —— 事件正文同样回避成人内容。
+ *
+ * 旧实现只给人物档案加版本规则，事件条目完全没管；原文里若有露骨场景，
+ * 限制版的事件条目仍可能把细节写出来。这里补上。
+ */
+export const EVENT_RESTRICTED_RULE = [
+  '',
+  '【限制版 · 事件条目】',
+  '- 事件正文也不要写性描写、性行为、性器官或性暗示；',
+  '  涉及亲密关系时用「发生了亲密关系」这类概述，不展开细节。',
+].join('\n');
+
+/** 事件条目规则：基础版 —— 不刻意回避，但不额外展开 */
+export const EVENT_BASIC_RULE = [
+  '',
+  '【基础版 · 事件条目】',
+  '- 原文有性内容时按原文如实写，不必刻意回避或淡化；',
+  '- 但不要额外加码：不补写原文没提到的性场景、不展开细节。',
+].join('\n');
+
+/**
+ * 事件条目规则：成人版 —— **全员明确成年**且原文明确写了性场景时，情欲事件才写具体。
+ *
+ * 之所以不直接写“成人版所有事件写具体”：事件条目里可能同时出现未成年角色；
+ * 年龄不明也不能当作成年。宁可少写，不越线。
+ */
+export const EVENT_ADULT_RULE = [
+  '',
+  AGE_PROMPT.eventAdultTitle,
+  '- 动笔前先找出原文的**情欲点**：谁与谁、在什么场景、哪些身体部位/动作被明确写到、',
+  '  双方的反应与对话、结果是什么。',
+  AGE_PROMPT.eventAdultGate,
+  '  「经过」围绕这些情欲点展开——动作顺序、感官细节、节奏变化、双方反应与结果，',
+  '  不要只写「发生了关系」。',
+  '- 只补充与已有情欲点**直接相关**的细节；不得新增原文没有的性行为、性伴侣、',
+  '  性经历或癖好。',
+  AGE_PROMPT.eventMinorSkip,
+  '- 原文没有明确写性场景：不要编造，按普通事件概述或写「未提及」；',
+  AGE_PROMPT.eventAgePriority,
 ].join('\n');
 
 /**
@@ -132,6 +163,8 @@ export const ADULT_MODE_RULE = [
 export const ADULT_FULL_DETAIL_RULE = [
   '',
   '【成人版 · 完整版：性描写要写细】',
+  '- 先找原文的**情欲点**，围绕它们写细；原文明确写了的性场景/身体描写不要省略或淡化，',
+  '  原文没有的才不写。',
   '- `erotic_abilities` 有资料依据时必须写详细（≥120 字）：',
   '  写清敏感部位（哪里 + 被怎么刺激 + 角色当时的反应）、癖好与边界、',
   '  特殊体质或功法对性事的影响；确实没有依据才写「未提及」。',
@@ -142,8 +175,7 @@ export const ADULT_FULL_DETAIL_RULE = [
   '  或 `background` 里，但必须是原文明确写出/发生过的事。',
   '- 与性相关的身体细节（乳量、体型、皮肤触感等）可以并入 `appearance` / `clothing`',
   '  对应部位，按完整版的分层要求写全。',
-  '- 底线不变：只给**明确成年**的角色写性内容；只有原文/资料**明确写出**未成年时，',
-  '  成人字段才写「不适用」；明确成年的角色不要回避，也不要把年龄模糊化。',
+  ...AGE_PROMPT.adultFullBaseline,
 ].join('\n');
 
 /**
@@ -155,10 +187,11 @@ export const ADULT_FULL_DETAIL_RULE = [
  *    character —— 小说路径的人物档案（含成人字段模板）
  *    summary   —— 图片路径的信息总结（人物字段里没有成人键，但可能写进 appearance 等）
  *    none      —— 只加年龄底线
- * @param {{full?:boolean}} [opts]
+ * @param {{full?:boolean, adultNote?:string}} [opts]
  *   full —— 是否完整版；成人版 + 完整版时追加 `ADULT_FULL_DETAIL_RULE`
+ *   adultNote —— 事件条目用：本卡角色年龄核对（明确成年 / 未成年或年龄不明）
  */
-export function withContentRules(prompt, mode, kind = 'none', { full = false } = {}) {
+export function withContentRules(prompt, mode, kind = 'none', { full = false, adultNote = '' } = {}) {
   const m = normalizeContentMode(mode);
   let out = String(prompt || '');
   if (kind === 'character' || kind === 'summary') {
@@ -170,76 +203,20 @@ export function withContentRules(prompt, mode, kind = 'none', { full = false } =
     } else {
       out += RESTRICTED_MODE_RULE;
     }
+  } else if (kind === 'event') {
+    if (m === 'adult') {
+      out += EVENT_ADULT_RULE;
+      const note = String(adultNote || '').trim();
+      if (note) out += `\n\n${note}`;
+    } else if (m === 'basic') {
+      out += EVENT_BASIC_RULE;
+    } else {
+      out += EVENT_RESTRICTED_RULE;
+    }
   }
-  out += ADULT_BASELINE_RULE;
+  // 人物档案/图片总结才需要“成人字段写不适用”；事件条目用上面的专用年龄规则
+  if (kind !== 'event') out += ADULT_BASELINE_RULE;
   return out;
-}
-
-/**
- * 从 content_yaml 顶层的 `age: / 年龄:` 字段解析**明确年龄**（数字）。
- *
- * 用途：代码层兜底 —— 明确数字 <18 时，即使模型没遵守 prompt，也删掉成人字段。
- * 只认明确数值；「未提及 / 未知 / 不适用 / 推断区间」一律返回 null（不误伤）。
- *
- * @param {string} value 年龄字段的值（可能是一行纯值或块）
- * @returns {number|null}
- */
-export function parseAgeValue(value) {
-  const v = String(value || '').trim();
-  if (!v) return null;
-  // 明确写"未提及/未知"等 → 不算明确年龄（不拦，也不当作未成年）
-  if (/(未提及|未知|不详|不适用|不明确|存疑)/.test(v)) return null;
-
-  // 阿拉伯数字：优先带「岁」，退化到开头数字（如 `16岁（原文明确）`）
-  const m = /(\d{1,3})\s*(?:周?岁)/.exec(v) || /^\s*(\d{1,3})/.exec(v);
-  if (m) {
-    const n = Number(m[1]);
-    return Number.isFinite(n) ? n : null;
-  }
-
-  // 中文数字 + 岁（十六岁 / 十八岁 / 三十岁）
-  const cn = /([一二三四五六七八九十]{1,4})\s*(?:周?岁)/.exec(v);
-  if (cn) return cnToNumber(cn[1]);
-  return null;
-}
-
-/** 中文数字（1-99 的常见写法）→ 数字 */
-function cnToNumber(s) {
-  const d = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
-  const str = String(s || '');
-  if (str === '十') return 10;
-  if (/^十[一二三四五六七八九]$/.test(str)) return 10 + d[str[1]];
-  if (/^[一二三四五六七八九]十$/.test(str)) return d[str[0]] * 10;
-  if (/^[一二三四五六七八九]十[一二三四五六七八九]$/.test(str)) return d[str[0]] * 10 + d[str[2]];
-  return d[str] || null;
-}
-
-/**
- * 从 content_yaml 文本解析 age 字段的明确年龄。
- * @param {string} text
- * @returns {number|null}
- */
-export function parseAgeFromYaml(text) {
-  const lines = String(text || '').split('\n');
-  for (let i = 0; i < lines.length; i++) {
-    const m = /^(?:age|年龄)\s*[:：]\s*(.*)$/i.exec(lines[i]);
-    if (!m) continue;
-    let v = m[1].trim();
-    if (!v) v = String(lines[i + 1] || '').trim();   // 值在下一行（YAML 块）
-    return parseAgeValue(v);
-  }
-  return null;
-}
-
-/**
- * 文本里是否**明确**写明角色未满 18 岁。
- *
- * ⚠️ 只认明确数字/中文数字 + 岁；"看起来年轻/少女/童颜"不构成未成年 ——
- * 这条判据与 prompt 里的收紧规则一致，避免误伤成年角色。
- */
-export function isExplicitMinorText(text) {
-  const age = parseAgeFromYaml(text);
-  return age !== null && age < 18;
 }
 
 /**
@@ -286,8 +263,9 @@ export function stripAdultFieldsFromYaml(text) {
  *
  * 删除成人字段的两种情况：
  *   ① 限制版：本来就回避成人内容；
- *   ② **代码兜底**：age 字段明确写出 <18（模型没遵守 prompt 时也拦住）。
- * 基础版/成人版的成年角色原样保留。
+ *   ② **代码兜底**：当前年龄明确 <18（区间按最小值；模型没遵守 prompt 时也拦住）。
+ * 当前已成年的角色保留；当前成年但有过未成年阶段的角色也保留，但 prompt 禁止写
+ * 未成年时期的性内容（见 age_policy.js）。
  *
  * @param {object} item 人物条目（含 content / content_yaml）
  * @param {'restricted'|'basic'|'adult'} mode
@@ -299,8 +277,8 @@ export function applyContentModeToCharItem(item, mode) {
   const text = typeof next.content === 'string' && next.content.trim()
     ? next.content
     : (typeof next.content_yaml === 'string' ? next.content_yaml : '');
-  /** 明确数字 <18 → 兜底删除；prompt 也要求这么写，但模型经常不遵守 */
-  const minor = isExplicitMinorText(text);
+  /** 当前年龄 <18（或区间最小值 <18）→ 兜底删除；未知不删，交给 prompt 约束 */
+  const minor = isMinorNowText(text);
   if (!isRestrictedMode(mode) && !minor) return item;
   if (typeof next.content === 'string') next.content = stripAdultFieldsFromYaml(next.content);
   if (typeof next.content_yaml === 'string') next.content_yaml = stripAdultFieldsFromYaml(next.content_yaml);
@@ -311,7 +289,7 @@ export function applyContentModeToCharItem(item, mode) {
 export function describeContentMode(mode) {
   switch (normalizeContentMode(mode)) {
     case 'adult':
-      return '成人版（详细描写成人内容；出场角色须全员成年）';
+      return AGE_PROMPT.describeAdult;
     case 'basic':
       return '基础版（不刻意回避成人内容；不额外展开细节）';
     default:

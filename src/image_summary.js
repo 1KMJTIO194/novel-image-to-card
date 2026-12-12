@@ -21,8 +21,9 @@ import * as S from './steps.js';
 import { normalizeDetailLevel, withDetailRules, isFull } from './detail_level.js';
 import {
   normalizeContentMode, withContentRules, stripAdultFieldsFromYaml, describeContentMode,
-  isRestrictedMode, parseAgeValue,
+  isRestrictedMode,
 } from './content_mode.js';
+import { parseAgeProfile } from './age_policy.js';
 
 /** 指涉图片本身的词 —— 出现在卡里就说明模型在描述图，而不是写设定 */
 const IMAGE_WORDS = /(图片|画面中|画面里|画面为|截图中|截图的|图中|本图|该图|此图|头像中|头像的|像素|分辨率|构图|封面排版|界面截图)/;
@@ -276,8 +277,9 @@ export async function extractCardSummary(cfg = {}) {
      * 清空而不是删键，是为了让后续渲染逻辑看到"没有内容"直接跳过。
      */
     for (const c of summary.characters) {
-      const age = parseAgeValue(c.age);
-      const minor = age !== null && age < 18;
+      const age = parseAgeProfile(c.age);
+      // 当前年龄明确 <18（区间按最小）才清空；未知不误伤；当前成年保留
+      const minor = age.known && age.currentAge !== null && age.currentAge < 18;
       if (!isRestrictedMode(contentMode) && !minor) continue;
       c.eroticAbilities = '';
       c.privateDetails = '';

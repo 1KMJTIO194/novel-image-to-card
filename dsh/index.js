@@ -10,7 +10,7 @@
  * 每条注册都在 `ctx.effect()` 里，返回 disposer —— 插件卸载后路由随之消失。
  */
 import { tmpdir } from 'node:os';
-import { mkdir, writeFile, rm } from 'node:fs/promises';
+import { mkdir, writeFile, rm, readdir, readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -130,6 +130,39 @@ export function apply(ctx) {
   const resolveTaskDir = (taskId) => resolveTaskDirIn(baseDir, taskId);
 
   /**
+   * 扫描磁盘上的历史任务（插件重载后内存任务表为空，旧产物仍要能看）。
+   *
+   * 这与 `/tasks` 的旧实现互补：内存里的运行中任务优先，磁盘任务补历史。
+   * 只读 `meta.json`（标题/状态/统计），不做任何修改。
+   */
+  async function scanDiskTasks() {
+    const outRoot = path.join(baseDir, 'output');
+    const names = await readdir(outRoot).catch(() => []);
+    const rows = [];
+    for (const id of names) {
+      if (!TASK_ID_RE.test(id)) continue;
+      const dir = path.join(outRoot, id);
+      let meta = null;
+      try { meta = JSON.parse(await readFile(path.join(dir, 'meta.json'), 'utf8')); } catch { /* 老任务可能没有 */ }
+      const hasCard = existsSync(path.join(dir, 'character_card.json'));
+      rows.push({
+        taskId: id,
+        kind: meta?.kind || 'generate',
+        title: meta?.title || id,
+        status: meta?.status || (hasCard ? 'done' : 'unknown'),
+        createdAt: meta?.createdAt || null,
+        finishedAt: meta?.finishedAt || null,
+        counts: meta?.counts || null,
+        contentMode: meta?.contentMode || null,
+        detailLevel: meta?.detailLevel || null,
+        hasCard,
+        outDir: dir,
+      });
+    }
+    return rows.sort((a, b) => String(b.taskId).localeCompare(String(a.taskId)));
+  }
+
+  /**
    * 宿主信任栅栏。
    *
    * `connection.requestRejection(req)` 是 DSH 自己的请求校验（它知道 `--trusted-host`）。
@@ -204,10 +237,19 @@ export function apply(ctx) {
      * 看到/打开自己那一份产物目录，而不用先点开任务。
      * 目录解析对**内存里没有 job 的旧任务**也有效（按 taskId 形态在数据根下定位）。
      */
-    const tasks = listJobs().map(t => ({
+    const memory = listJobs().map(t => ({
       ...t,
+      hasCard: existsSync(path.join(
+        (getJob(t.taskId)?.outDir) || resolveTaskDir(t.taskId) || '', 'character_card.json',
+      )),
       outDir: (getJob(t.taskId)?.outDir) || resolveTaskDir(t.taskId) || null,
     }));
+    const known = new Set(memory.map(t => t.taskId));
+    const disk = (await scanDiskTasks()).filter(t => !known.has(t.taskId));
+    // 运行中的任务按 startedAt 最新在前；历史任务按 taskId（时间戳）倒序
+    const tasks = [...memory, ...disk].sort((a, b) =>
+      String(b.finishedAt || b.startedAt || b.createdAt || b.taskId)
+        .localeCompare(String(a.finishedAt || a.startedAt || a.createdAt || a.taskId)));
     sendJson(res, 200, { tasks });
   });
 
@@ -339,17 +381,24 @@ export function apply(ctx) {
   route('exact', '/novel2card/task', async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     const taskId = url.searchParams.get('id');
-    const job = taskId ? getJob(taskId) : null;
-    if (!job) return sendJson(res, 404, { error: '任务不存在（插件重载后内存任务会丢失，产物仍在磁盘上）' });
+    if (!taskId || !TASK_ID_RE.test(taskId)) {
+      return sendJson(res, 404, { error: '任务不存在（taskId 不合法）' });
+    }
+    const job = getJob(taskId);
+    const dir = job?.outDir || resolveTaskDir(taskId);
+    if (!dir) return sendJson(res, 404, { error: '任务不存在（插件重载后内存任务会丢失，产物仍在磁盘上）' });
+    let meta = null;
+    try { meta = JSON.parse(await readFile(path.join(dir, 'meta.json'), 'utf8')); } catch { /* 老任务可能没有 */ }
     sendJson(res, 200, {
-      taskId: job.taskId,
-      kind: job.kind,
-      title: job.title,
-      status: job.status,
-      error: job.error,
-      startedAt: job.startedAt,
-      outDir: job.outDir,
-      artifacts: await listArtifacts(job.outDir),
+      taskId,
+      kind: job?.kind || meta?.kind || 'generate',
+      title: job?.title || meta?.title || taskId,
+      status: job?.status || meta?.status || 'unknown',
+      error: job?.error || null,
+      startedAt: job?.startedAt || meta?.createdAt || null,
+      outDir: dir,
+      meta,
+      artifacts: await listArtifacts(dir),
     });
   });
 
@@ -534,17 +583,36 @@ export function apply(ctx) {
     res.on('close', cleanup);
   });
 
+  // 5.5) 读取角色卡内容（面板「查看角色卡」用；不依赖内存任务表，旧任务也能看）
+  route('exact', '/novel2card/card', async (req, res) => {
+    if (req.method !== 'GET') return sendJson(res, 405, { error: '只支持 GET' });
+    const url = new URL(req.url, 'http://localhost');
+    const taskId = url.searchParams.get('id') || url.searchParams.get('taskId') || '';
+    if (!TASK_ID_RE.test(taskId)) return sendJson(res, 400, { error: '任务 id 不合法' });
+    const dir = resolveTaskDir(taskId);
+    if (!dir) return sendJson(res, 404, { error: '找不到任务产物目录' });
+    try {
+      const buf = await readArtifact(dir, 'character_card.json');
+      const card = JSON.parse(buf.toString('utf8'));
+      return sendJson(res, 200, { taskId, card });
+    } catch (e) {
+      return sendJson(res, 404, { error: `读取角色卡失败：${e.message}` });
+    }
+  });
+
   // 6) 下载产物
   route('exact', '/novel2card/file', async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     const taskId = url.searchParams.get('id');
     const name = url.searchParams.get('name');
-    const job = taskId ? getJob(taskId) : null;
-    if (!job) return sendJson(res, 404, { error: '任务不存在' });
+    if (!taskId || !TASK_ID_RE.test(taskId)) return sendJson(res, 400, { error: '任务 id 不合法' });
     if (!name) return sendJson(res, 400, { error: '缺少 name' });
+    // 旧任务（插件重载后内存里没有 job）也能下载：目录按 taskId 从磁盘解析
+    const dir = getJob(taskId)?.outDir || resolveTaskDir(taskId);
+    if (!dir) return sendJson(res, 404, { error: '任务不存在' });
     let buf;
     try {
-      buf = await readArtifact(job.outDir, name);
+      buf = await readArtifact(dir, name);
     } catch (e) {
       return sendJson(res, 404, { error: e.message });
     }
